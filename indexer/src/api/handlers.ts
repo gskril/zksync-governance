@@ -1,6 +1,7 @@
-import { db, publicClients } from 'ponder:api'
 import { delegateNames } from 'shared'
 import { type Address, isAddress } from 'viem'
+
+import { indexer } from '../../indexer.config'
 
 type GetDelegatesParams = {
   limit: number
@@ -13,6 +14,7 @@ export async function getDelegates({
   offset,
   q: _q,
 }: GetDelegatesParams) {
+  const { db, publicClients } = indexer
   const currentUnitTimestamp = new Date().getTime() / 1000
 
   const latest5Proposals = await db.query.proposal.findMany({
@@ -108,6 +110,8 @@ export async function getDelegates({
 }
 
 export async function getDelegate(address: Address) {
+  const db = indexer.db
+
   // We can't use the relationship here with `voteCasts` due to a Ponder precision loss bug
   const delegate = await db.query.account.findFirst({
     where: (cols, { eq }) => eq(cols.address, address),

@@ -1,20 +1,18 @@
-import { replaceBigInts } from '@ponder/utils'
+import { replaceBigInts } from 'evm-indexer'
+import { count, ne } from 'evm-indexer/orm'
 import { Hono } from 'hono'
-import { eq, graphql } from 'ponder'
-import { db } from 'ponder:api'
-import schema from 'ponder:schema'
-import { type Address, getAddress, parseUnits } from 'viem'
+import { type Address, getAddress, parseUnits, zeroAddress } from 'viem'
 
+import { indexer } from '../../indexer.config'
+import { cappedMinter } from '../../schema'
 import { getPropQuorumReached } from '../utils'
 import { getPropStatus } from '../utils'
 import { getDelegate, getDelegates } from './handlers'
 
 const app = new Hono()
 
-app.use('/', graphql({ db, schema }))
-app.use('/graphql', graphql({ db, schema }))
-
 app.get('/proposals', async (c) => {
+  const db = indexer.db
   const governor = c.req.query('governor') as Address | undefined
 
   let props
@@ -45,6 +43,7 @@ app.get('/proposals', async (c) => {
 
 // TODO: Implement pagination of voters
 app.get('/proposals/:proposalId', async (c) => {
+  const db = indexer.db
   const proposalId = BigInt(c.req.param('proposalId'))
   const prop = await db.query.proposal.findFirst({
     where: (cols, { eq }) => eq(cols.id, proposalId),
@@ -103,6 +102,30 @@ app.get('/delegates/:address', async (c) => {
   }
 
   return c.json(replaceBigInts(delegate, (v) => String(v)))
+})
+
+// Replaces the `cappedMinters` GraphQL query (same filter, order and limit)
+app.get('/minters', async (c) => {
+  const db = indexer.db
+
+  const [items, totalCountRows] = await Promise.all([
+    db.query.cappedMinter.findMany({
+      where: (cols, { ne }) => ne(cols.minter, zeroAddress),
+      orderBy: (cols, { desc }) => [desc(cols.createdAt), desc(cols.address)],
+      limit: 100,
+    }),
+    db
+      .select({ count: count() })
+      .from(cappedMinter)
+      .where(ne(cappedMinter.minter, zeroAddress)),
+  ])
+
+  return c.json(
+    replaceBigInts(
+      { totalCount: totalCountRows[0]?.count ?? 0, items },
+      (v) => String(v)
+    )
+  )
 })
 
 export default app
