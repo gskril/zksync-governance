@@ -84,15 +84,16 @@ export async function getDelegates({
     return { ...delegate, voteCasts }
   })
 
-  // Insert the missed vote with support -1 only if it is actually missed
-  // Account for number precision loss at some point (idk why or where)
+  // Insert the missed vote with support -1 only if it is actually missed.
+  // Drizzle's relational queries serialize nested rows through JSON, which
+  // rounds numeric(78) values, so proposalId has to be compared and restored
+  // from the value we queried with.
   const delegates = delegatesWithVotes.map((delegate) => {
     const voteCasts = latest5ProposalIds.map((proposalId) => {
       const voteCast = delegate.voteCasts.find(
         (voteCast) => voteCast.proposalId === proposalId
       )
 
-      // Workaround for Ponder's precision loss bug
       if (voteCast) {
         voteCast.proposalId = proposalId
         return voteCast
@@ -112,7 +113,8 @@ export async function getDelegates({
 export async function getDelegate(address: Address) {
   const db = indexer.db
 
-  // We can't use the relationship here with `voteCasts` due to a Ponder precision loss bug
+  // Queried separately rather than through the `voteCasts` relation, because
+  // nested rows come back with rounded bigints (see getDelegates above)
   const delegate = await db.query.account.findFirst({
     where: (cols, { eq }) => eq(cols.address, address),
   })
