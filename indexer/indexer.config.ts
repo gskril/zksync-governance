@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs'
+
 import { createIndexer, factory } from 'evm-indexer'
 import {
   ZkCappedMinterV2,
@@ -15,6 +17,14 @@ const isDev = process.env.NODE_ENV === 'development'
 // Stops every contract at this block (used to compare against reference data)
 const endBlock = process.env.END_BLOCK ? Number(process.env.END_BLOCK) : undefined
 const devEndBlock = endBlock ?? (isDev ? 60410162 : undefined)
+
+// PGlite creates its data directory with a non-recursive mkdir, so a nested
+// path like the default has to exist before it opens
+function pgliteDirectory() {
+  const directory = process.env.PGLITE_DIRECTORY || '.data/pglite'
+  mkdirSync(directory, { recursive: true })
+  return directory
+}
 
 export const indexer = createIndexer({
   chains: {
@@ -73,8 +83,7 @@ export const indexer = createIndexer({
     },
   },
   schema,
-  database:
-    !process.env.DATABASE_URL && process.env.PGLITE_DIRECTORY
-      ? { kind: 'pglite', directory: process.env.PGLITE_DIRECTORY }
-      : undefined,
+  database: process.env.DATABASE_URL
+    ? undefined
+    : { kind: 'pglite', directory: pgliteDirectory() },
 })
