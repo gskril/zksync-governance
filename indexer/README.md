@@ -60,3 +60,11 @@ primary key, plus a `_manifest.json` with row counts and checksums:
 ```bash
 END_BLOCK=73116000 pnpm dump ./dumps/73116000
 ```
+
+Two dumps taken at the same end block can be compared row by row. The script
+reports missing, extra and changed rows per table, along with column and primary
+key differences, and exits non-zero when anything differs:
+
+```bash
+pnpm compare ./dumps/reference ./dumps/73116000
+```

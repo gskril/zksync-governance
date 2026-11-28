@@ -8,6 +8,7 @@
     "build": "tsc --outDir dist",
     "start": "tsx src/index.ts",
     "dump": "tsx scripts/dump.ts",
+    "compare": "tsx scripts/compare.ts",
     "typecheck": "tsc"
   },
   "dependencies": {
