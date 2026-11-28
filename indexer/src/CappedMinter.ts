@@ -1,10 +1,10 @@
-import { ponder } from 'ponder:registry'
-import { cappedMinter, cappedMinterCreatedEvent } from 'ponder:schema'
+import { indexer } from '../indexer.config'
+import { cappedMinter, cappedMinterCreatedEvent } from '../schema'
 import { keccak256, toHex, zeroAddress } from 'viem'
 
 const minterRole = keccak256(toHex('MINTER_ROLE'))
 
-ponder.on(
+indexer.on(
   'CappedMinterFactory:CappedMinterV2Created',
   async ({ event, context }) => {
     await context.db.insert(cappedMinterCreatedEvent).values({
@@ -23,7 +23,7 @@ ponder.on(
   }
 )
 
-ponder.on('CappedMinter:Minted', async ({ event, context }) => {
+indexer.on('CappedMinter:Minted', async ({ event, context }) => {
   await context.db
     .update(cappedMinter, { address: event.log.address })
     .set((cols) => ({
@@ -31,7 +31,7 @@ ponder.on('CappedMinter:Minted', async ({ event, context }) => {
     }))
 })
 
-ponder.on('CappedMinter:RoleGranted', async ({ event, context }) => {
+indexer.on('CappedMinter:RoleGranted', async ({ event, context }) => {
   if (event.args.role === minterRole) {
     await context.db.update(cappedMinter, { address: event.log.address }).set({
       minter: event.args.account,

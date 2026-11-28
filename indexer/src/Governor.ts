@@ -1,5 +1,5 @@
-import { replaceBigInts } from '@ponder/utils'
-import { ponder } from 'ponder:registry'
+import { replaceBigInts } from 'evm-indexer'
+import { indexer } from '../indexer.config'
 import {
   proposal,
   proposalCanceledEvent,
@@ -9,12 +9,12 @@ import {
   proposalQueuedEvent,
   timelockChangeEvent,
   voteCastEvent,
-} from 'ponder:schema'
+} from '../schema'
 import { keccak256, toHex } from 'viem/utils'
 
 import { getSummary, getTitle, removeTitle } from './utils'
 
-ponder.on('Governor:ProposalCanceled', async ({ event, context }) => {
+indexer.on('Governor:ProposalCanceled', async ({ event, context }) => {
   await context.db.insert(proposalCanceledEvent).values({
     ...event.args,
     id: event.id,
@@ -26,7 +26,7 @@ ponder.on('Governor:ProposalCanceled', async ({ event, context }) => {
   })
 })
 
-ponder.on('Governor:ProposalCreated', async ({ event, context }) => {
+indexer.on('Governor:ProposalCreated', async ({ event, context }) => {
   await context.db.insert(proposalCreatedEvent).values({
     ...event.args,
     id: event.id,
@@ -65,7 +65,7 @@ ponder.on('Governor:ProposalCreated', async ({ event, context }) => {
   })
 })
 
-ponder.on('Governor:ProposalExtended', async ({ event, context }) => {
+indexer.on('Governor:ProposalExtended', async ({ event, context }) => {
   await context.db.insert(proposalExtendedEvent).values({
     ...event.args,
     id: event.id,
@@ -77,7 +77,7 @@ ponder.on('Governor:ProposalExtended', async ({ event, context }) => {
   })
 })
 
-ponder.on('Governor:ProposalExecuted', async ({ event, context }) => {
+indexer.on('Governor:ProposalExecuted', async ({ event, context }) => {
   await context.db.insert(proposalExecutedEvent).values({
     ...event.args,
     id: event.id,
@@ -91,7 +91,7 @@ ponder.on('Governor:ProposalExecuted', async ({ event, context }) => {
   })
 })
 
-ponder.on('Governor:ProposalQueued', async ({ event, context }) => {
+indexer.on('Governor:ProposalQueued', async ({ event, context }) => {
   await context.db.insert(proposalQueuedEvent).values({
     ...event.args,
     id: event.id,
@@ -103,7 +103,7 @@ ponder.on('Governor:ProposalQueued', async ({ event, context }) => {
   })
 })
 
-ponder.on('Governor:TimelockChange', async ({ event, context }) => {
+indexer.on('Governor:TimelockChange', async ({ event, context }) => {
   await context.db.insert(timelockChangeEvent).values({
     ...event.args,
     id: event.id,
@@ -111,7 +111,7 @@ ponder.on('Governor:TimelockChange', async ({ event, context }) => {
   })
 })
 
-ponder.on('Governor:VoteCast', async ({ event, context }) => {
+indexer.on('Governor:VoteCast', async ({ event, context }) => {
   const proposalRow = await context.db.find(proposal, {
     id: event.args.proposalId,
   })

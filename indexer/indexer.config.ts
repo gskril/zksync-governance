@@ -1,4 +1,4 @@
-import { createConfig, factory } from 'ponder'
+import { createIndexer, factory } from 'evm-indexer'
 import {
   ZkCappedMinterV2,
   ZkCappedMinterV2Factory,
@@ -7,27 +7,31 @@ import {
   ZkToken,
   ZkTokenGovernor,
 } from 'shared/contracts'
-import { fallback, http } from 'viem'
+
+import * as schema from './schema'
 
 const isDev = process.env.NODE_ENV === 'development'
 
-export default createConfig({
+// Stops every contract at this block (used to compare against reference data)
+const endBlock = process.env.END_BLOCK ? Number(process.env.END_BLOCK) : undefined
+const devEndBlock = endBlock ?? (isDev ? 60410162 : undefined)
+
+export const indexer = createIndexer({
   chains: {
     zkSync: {
       id: 324,
-      rpc: fallback(
-        [
-          http(process.env.ZKSYNC_RPC_URL),
-          http(process.env.ZKSYNC_RPC_URL_FALLBACK),
-          http('https://mainnet.era.zksync.io'),
-        ],
-        { rank: true }
-      ),
-      ws: process.env.ZKSYNC_WS_URL,
+      // Later URLs are fallbacks
+      rpc: [
+        process.env.ZKSYNC_RPC_URL,
+        process.env.ZKSYNC_RPC_URL_FALLBACK,
+        'https://mainnet.era.zksync.io',
+      ].filter((url): url is string => !!url),
+      ws: process.env.ZKSYNC_WS_URL || undefined,
     },
+    // No contracts; only used for ENS lookups in the API
     mainnet: {
       id: 1,
-      rpc: http(process.env.ETH_RPC_URL),
+      rpc: process.env.ETH_RPC_URL,
     },
   },
   contracts: {
@@ -40,30 +44,37 @@ export default createConfig({
       abi: ZkTokenGovernor.abi,
       chain: 'zkSync',
       startBlock: ZkProtocolGovernor.startBlock, // earliest deployment of the 3 governors
-      endBlock: isDev ? 60410162 : undefined,
+      endBlock: devEndBlock,
     },
     Token: {
       address: ZkToken.address,
       abi: ZkToken.abi,
       chain: 'zkSync',
       startBlock: isDev ? 55000000 : ZkToken.startBlock,
-      endBlock: isDev ? 60410162 : undefined,
+      endBlock: devEndBlock,
     },
     CappedMinterFactory: {
       address: ZkCappedMinterV2Factory.address,
       abi: ZkCappedMinterV2Factory.abi,
       chain: 'zkSync',
       startBlock: ZkCappedMinterV2Factory.startBlock,
+      endBlock,
     },
     CappedMinter: {
       abi: ZkCappedMinterV2.abi,
       chain: 'zkSync',
       startBlock: ZkCappedMinterV2Factory.startBlock,
+      endBlock,
       address: factory({
         address: ZkCappedMinterV2Factory.address,
         event: ZkCappedMinterV2Factory.abi[1],
         parameter: 'minterAddress',
-      }) as any,
+      }),
     },
   },
+  schema,
+  database:
+    !process.env.DATABASE_URL && process.env.PGLITE_DIRECTORY
+      ? { kind: 'pglite', directory: process.env.PGLITE_DIRECTORY }
+      : undefined,
 })

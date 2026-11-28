@@ -1,11 +1,11 @@
 import type { Hex } from 'viem'
 
-import {
+import type {
   account,
   cappedMinter,
   proposal,
   voteCastEvent,
-} from '../ponder.schema'
+} from '../schema'
 import type { getDelegate, getDelegates } from './api/handlers'
 
 export type Status =

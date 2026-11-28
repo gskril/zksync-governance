@@ -1,11 +1,11 @@
-import { ponder } from 'ponder:registry'
+import { indexer } from '../indexer.config'
 import {
   account,
   delegateChangedEvent,
   delegateVotesChangedEvent,
-} from 'ponder:schema'
+} from '../schema'
 
-ponder.on('Token:DelegateChanged', async ({ event, context }) => {
+indexer.on('Token:DelegateChanged', async ({ event, context }) => {
   await context.db.insert(delegateChangedEvent).values({
     ...event.args,
     id: event.id,
@@ -23,7 +23,7 @@ ponder.on('Token:DelegateChanged', async ({ event, context }) => {
     })
 })
 
-ponder.on('Token:DelegateVotesChanged', async ({ event, context }) => {
+indexer.on('Token:DelegateVotesChanged', async ({ event, context }) => {
   await context.db.insert(delegateVotesChangedEvent).values({
     ...event.args,
     id: event.id,
