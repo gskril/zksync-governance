@@ -94,6 +94,7 @@ app.get('/proposals/:proposalId', async (c) => {
     .selectAll()
     .where('votes', 'is not', null)
     .orderBy('votes', 'desc')
+    .orderBy('address')
     .limit(50)
     .execute()
 

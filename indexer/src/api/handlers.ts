@@ -51,6 +51,7 @@ export async function getDelegates({ limit, offset, q }: GetDelegatesParams) {
     .selectFrom('account')
     .selectAll()
     .orderBy('votes', 'desc')
+    .orderBy('address') // ties (equal votes) in a stable order, so pages don't overlap
     .limit(limit)
     .offset(offset)
 

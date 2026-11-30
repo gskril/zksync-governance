@@ -19,9 +19,13 @@ async function get(base: string, path: string, init?: RequestInit) {
   return res.json()
 }
 
-/** Drops event ids and sorts object keys so equal data compares equal. */
-function normalize(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(normalize)
+/**
+ * Drops event ids and sorts object keys so equal data compares equal. `coarse` also rounds big
+ * integer strings to float precision: Ponder's relation queries return some uint256 values
+ * (nested proposal ids and vote totals) rounded through a JS number.
+ */
+function normalize(v: unknown, coarse = false): unknown {
+  if (Array.isArray(v)) return v.map((x) => normalize(x, coarse))
   if (v && typeof v === 'object') {
     const out: Record<string, unknown> = {}
     for (const k of Object.keys(v).sort()) {
@@ -29,20 +33,30 @@ function normalize(v: unknown): unknown {
       if (k === 'id' && typeof x === 'string' && x.includes('-')) continue
       if (k === 'id' && typeof x === 'string' && /^[0-9a-f]{20,}$/.test(x))
         continue
-      out[k] = normalize(x)
+      out[k] = normalize(x, coarse)
     }
     return out
   }
   if (typeof v === 'string' && /^0x[0-9a-fA-F]+$/.test(v))
     return v.toLowerCase()
+  if (coarse && typeof v === 'string' && /^\d{16,}$/.test(v))
+    return Number(v).toPrecision(15)
   return v
 }
+
+let roundingOnly = 0
 
 function compare(label: string, a: unknown, b: unknown) {
   checks++
   const x = JSON.stringify(normalize(a))
   const y = JSON.stringify(normalize(b))
   if (x === y) return
+  if (
+    JSON.stringify(normalize(a, true)) === JSON.stringify(normalize(b, true))
+  ) {
+    roundingOnly++
+    return
+  }
   diffs++
   let i = 0
   while (i < x.length && x[i] === y[i]) i++
@@ -92,7 +106,9 @@ const addresses: string[] = []
 for (let page = 0; page < pages; page++) {
   const path = `/delegates?limit=50&offset=${page * 50}`
   const [a, b] = await Promise.all([get(OLD, path), get(NEW, path)])
-  compare(path, a, b)
+  // Delegates with equal votes can come back in either order.
+  const byAddress = (d: any) => d.address
+  compare(path, byKey(a, byAddress), byKey(b, byAddress))
   addresses.push(...a.map((d: any) => d.address))
 }
 
@@ -140,5 +156,7 @@ compare(
   byKey(newMinters, (m: any) => m.address)
 )
 
-console.log(`${checks} checks, ${diffs} differ`)
+console.log(
+  `${checks} checks: ${checks - diffs - roundingOnly} identical, ${roundingOnly} differ only by Ponder's float rounding, ${diffs} differ`
+)
 process.exit(diffs ? 1 : 0)
