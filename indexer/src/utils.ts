@@ -1,7 +1,6 @@
 import { type Tokens, marked } from 'marked'
 
-import { proposal } from '../ponder.schema'
-import type { Status } from './types'
+import type { ReplaceBigInts, Status } from './types'
 
 function getFirstHeadingToken(description: string) {
   const tokens = marked.lexer(description)
@@ -61,23 +60,44 @@ export function getSummary(description: string) {
   return oneSentenceSummaryRow[1]?.map((cell) => cell.text).join('') ?? null
 }
 
+type ProposalTimes = {
+  executedAtTimestamp: bigint | string | null
+  canceledAtTimestamp: bigint | string | null
+  queuedAtTimestamp: bigint | string | null
+  startTimestamp: bigint | string
+  endTimestamp: bigint | string
+}
+type ProposalVotes = {
+  forVotes: bigint | string
+  againstVotes: bigint | string
+  quorum: bigint | string
+}
+
+// Accepts rows from the database (bigint) and API responses (strings).
 // https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/governance/Governor.sol#L138
-export function getPropStatus(prop: typeof proposal.$inferSelect): Status {
-  const currentTimestamp = new Date().getTime() / 1000
+export function getPropStatus(prop: ProposalTimes & ProposalVotes): Status {
+  const currentTimestamp = BigInt(Math.floor(Date.now() / 1000))
 
   if (prop.executedAtTimestamp) return 'executed'
   if (prop.canceledAtTimestamp) return 'canceled'
   if (prop.queuedAtTimestamp) return 'queued'
-  if (prop.startTimestamp > currentTimestamp) return 'pending'
-  if (prop.endTimestamp >= currentTimestamp) return 'active'
+  if (BigInt(prop.startTimestamp) > currentTimestamp) return 'pending'
+  if (BigInt(prop.endTimestamp) >= currentTimestamp) return 'active'
 
   const quorumReached = getPropQuorumReached(prop)
-  const positiveVote = prop.forVotes > prop.againstVotes
+  const positiveVote = BigInt(prop.forVotes) > BigInt(prop.againstVotes)
 
   if (positiveVote && quorumReached) return 'succeeded'
   return 'defeated'
 }
 
-export function getPropQuorumReached(prop: typeof proposal.$inferSelect) {
-  return prop.forVotes >= prop.quorum
+export function getPropQuorumReached(prop: ProposalVotes) {
+  return BigInt(prop.forVotes) >= BigInt(prop.quorum)
+}
+
+/** Converts bigints to strings for JSON responses. */
+export function toJson<T>(value: T): ReplaceBigInts<T> {
+  return JSON.parse(
+    JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? String(v) : v))
+  )
 }

@@ -1,43 +1,34 @@
-import { ponder } from 'ponder:registry'
-import {
-  account,
-  delegateChangedEvent,
-  delegateVotesChangedEvent,
-} from 'ponder:schema'
+import { indexer } from './indexer'
 
-ponder.on('Token:DelegateChanged', async ({ event, context }) => {
-  await context.db.insert(delegateChangedEvent).values({
-    ...event.args,
+indexer.on('Token:DelegateChanged', async ({ event, db }) => {
+  await db.insert('delegateChangedEvent', {
     id: event.id,
     timestamp: event.block.timestamp,
+    delegator: event.args.delegator,
+    fromDelegate: event.args.fromDelegate,
+    toDelegate: event.args.toDelegate,
   })
 
-  await context.db
-    .insert(account)
-    .values({
-      address: event.args.delegator,
-      delegate: event.args.toDelegate,
-    })
-    .onConflictDoUpdate({
-      delegate: event.args.toDelegate,
-    })
+  await db.upsert(
+    'account',
+    { address: event.args.delegator, delegate: event.args.toDelegate },
+    { delegate: event.args.toDelegate }
+  )
 })
 
-ponder.on('Token:DelegateVotesChanged', async ({ event, context }) => {
-  await context.db.insert(delegateVotesChangedEvent).values({
-    ...event.args,
+indexer.on('Token:DelegateVotesChanged', async ({ event, db }) => {
+  await db.insert('delegateVotesChangedEvent', {
     id: event.id,
     timestamp: event.block.timestamp,
+    delegate: event.args.delegate,
+    previousBalance: event.args.previousBalance,
+    newBalance: event.args.newBalance,
   })
 
-  await context.db
-    .insert(account)
-    .values({
-      address: event.args.delegate,
-      votes: event.args.newBalance,
-    })
-    // Sometimes this event can be emitted without `DelegateChanged`
-    .onConflictDoUpdate({
-      votes: event.args.newBalance,
-    })
+  // Sometimes this event can be emitted without `DelegateChanged`
+  await db.upsert(
+    'account',
+    { address: event.args.delegate, votes: event.args.newBalance },
+    { votes: event.args.newBalance }
+  )
 })

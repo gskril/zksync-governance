@@ -1,40 +1,44 @@
-import { ponder } from 'ponder:registry'
-import { cappedMinter, cappedMinterCreatedEvent } from 'ponder:schema'
 import { keccak256, toHex, zeroAddress } from 'viem'
+
+import { indexer } from './indexer'
 
 const minterRole = keccak256(toHex('MINTER_ROLE'))
 
-ponder.on(
+indexer.on(
   'CappedMinterFactory:CappedMinterV2Created',
-  async ({ event, context }) => {
-    await context.db.insert(cappedMinterCreatedEvent).values({
+  async ({ event, db }) => {
+    await db.insert('cappedMinterCreatedEvent', {
       id: event.id,
       timestamp: event.block.timestamp,
       minter: event.args.minterAddress,
     })
 
-    await context.db.insert(cappedMinter).values({
-      ...event.args,
+    await db.insert('cappedMinter', {
       address: event.args.minterAddress,
+      mintable: event.args.mintable,
+      admin: event.args.admin,
+      cap: event.args.cap,
+      startTime: Number(event.args.startTime),
+      expirationTime: Number(event.args.expirationTime),
       createdAt: Number(event.block.timestamp),
-      minted: BigInt(0),
+      minted: 0n,
       minter: zeroAddress,
     })
   }
 )
 
-ponder.on('CappedMinter:Minted', async ({ event, context }) => {
-  await context.db
-    .update(cappedMinter, { address: event.log.address })
-    .set((cols) => ({
-      minted: cols.minted + event.args.amount,
-    }))
+indexer.on('CappedMinter:Minted', async ({ event, db }) => {
+  await db.update('cappedMinter', { address: event.log.address }, (row) => ({
+    minted: row.minted + event.args.amount,
+  }))
 })
 
-ponder.on('CappedMinter:RoleGranted', async ({ event, context }) => {
+indexer.on('CappedMinter:RoleGranted', async ({ event, db }) => {
   if (event.args.role === minterRole) {
-    await context.db.update(cappedMinter, { address: event.log.address }).set({
-      minter: event.args.account,
-    })
+    await db.update(
+      'cappedMinter',
+      { address: event.log.address },
+      { minter: event.args.account }
+    )
   }
 })

@@ -1,12 +1,6 @@
-import type { Hex } from 'viem'
+import type { Row } from 'evm-indexer-t3/schema'
 
-import {
-  account,
-  cappedMinter,
-  proposal,
-  voteCastEvent,
-} from '../ponder.schema'
-import type { getDelegate, getDelegates } from './api/handlers'
+import type { schema } from './schema'
 
 export type Status =
   | 'pending'
@@ -18,36 +12,39 @@ export type Status =
   | 'executed'
   | 'expired'
 
-type ReplaceBigInts<T> = T extends bigint
+/** JSON responses carry bigints as strings. */
+export type ReplaceBigInts<T> = T extends bigint
   ? string
-  : T extends Array<infer U>
-    ? Array<ReplaceBigInts<U>>
+  : T extends readonly (infer U)[]
+    ? ReplaceBigInts<U>[]
     : T extends object
       ? { [K in keyof T]: ReplaceBigInts<T[K]> }
       : T
 
-export type EnhancedProposal = ReplaceBigInts<typeof proposal.$inferSelect> & {
+type Proposal = Row<typeof schema.proposal>
+type VoteCast = Row<typeof schema.voteCastEvent>
+type Account = Row<typeof schema.account>
+type CappedMinter = Row<typeof schema.cappedMinter>
+
+export type EnhancedProposal = ReplaceBigInts<Proposal> & {
   status: Status
   quorumReached: boolean
-
-  // Correct unknown types
-  values: string[]
-  targets: Hex[]
-  signatures: Hex[]
-  calldatas: Hex[]
 }
 
 export type EnhancedProposalWithVotes = EnhancedProposal & {
-  votes: ReplaceBigInts<(typeof voteCastEvent.$inferSelect)[]>
-  didntVote: ReplaceBigInts<typeof account.$inferSelect>[]
+  votes: ReplaceBigInts<VoteCast>[]
+  didntVote: ReplaceBigInts<Account>[]
 }
 
-export type GetDelegatesResponse = ReplaceBigInts<
-  Awaited<ReturnType<typeof getDelegates>>
->
+export type GetDelegatesResponse = (ReplaceBigInts<Account> & {
+  voteCasts: (ReplaceBigInts<VoteCast> | { proposalId: string; support: -1 })[]
+})[]
 
-export type GetDelegateResponse = ReplaceBigInts<
-  Awaited<ReturnType<typeof getDelegate>>
->
+export type GetDelegateResponse = ReplaceBigInts<Account> & {
+  voteCasts: (ReplaceBigInts<VoteCast> & {
+    proposal: ReplaceBigInts<Proposal>
+  })[]
+}
 
-export type Minter = ReplaceBigInts<typeof cappedMinter.$inferSelect>
+export type Minter = ReplaceBigInts<CappedMinter>
+export type GetMintersResponse = Minter[]
