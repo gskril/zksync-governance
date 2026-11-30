@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "evm-indexer-t3": "https://files.gregskril.com/cdn/912eda09327f1b8ea3bb72a0dcbe0855da5057f1081fed38f05660ef21f525a7",
+    "evm-indexer-t3": "https://files.gregskril.com/cdn/4ec9f428fece74ab09a332b1eddc294883542c5bfece52426787baa6c712cea3",
     "hono": "^4.13.13",
     "marked": "^17.0.1",
     "shared": "workspace:*",
