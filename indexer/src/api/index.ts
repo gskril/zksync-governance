@@ -139,7 +139,7 @@ app.get('/delegates/:address', async (c) => {
   return c.json(body)
 })
 
-// Replaces the Ponder GraphQL query the web app used for minters.
+// Capped minters with a minter set, newest first.
 app.get('/minters', async (c) => {
   const minters = await indexer.db
     .selectFrom('cappedMinter')

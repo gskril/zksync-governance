@@ -36,8 +36,8 @@ export const indexer = createIndexer({
   },
   // Postgres in production, a SQLite file otherwise.
   database: env.DATABASE_URL ?? env.DATABASE_PATH ?? 'indexer.db',
-  // Its own Postgres schema, so it can share a database with the old Ponder tables.
-  databaseSchema: env.INDEXER_DB_SCHEMA ?? 'indexer',
+  // Postgres schema for the tables and views.
+  databaseSchema: 'indexer',
   // Bump when helpers imported by handlers (utils.ts, ABIs) change in a way that affects indexed data.
   version: '1',
   // Rows kept in memory between handlers (accounts are re-read often).
