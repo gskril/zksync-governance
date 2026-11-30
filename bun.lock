@@ -17,7 +17,7 @@
       "name": "indexer",
       "version": "0.0.1",
       "dependencies": {
-        "evm-indexer-t3": "https://files.gregskril.com/cdn/3a72bc491e3d1919361a4259ef8c654e1d5111ef30aea0a4569c95d8889744f7",
+        "evm-indexer-t3": "https://files.gregskril.com/cdn/1383d0b80d006c3c4424e7939a9b88bfc86cb39e9363f399b0a9bd2bba6cd56a",
         "hono": "^4.13.13",
         "marked": "^17.0.1",
         "shared": "workspace:*",
@@ -781,7 +781,7 @@
 
     "events": ["events@3.3.0", "", {}, "sha512-mQw+2fkQbALzQ7V0MY0IqdnXNOeTtP4r0lN9z7AAawCXgqea7bDii20AYrIBrFd/Hx0M2Ocz6S111CaFkUcb0Q=="],
 
-    "evm-indexer-t3": ["evm-indexer-t3@https://files.gregskril.com/cdn/3a72bc491e3d1919361a4259ef8c654e1d5111ef30aea0a4569c95d8889744f7", { "dependencies": { "bun-types": "^1.2.8", "kysely": "^0.29.9", "typescript": "5.9.3" }, "peerDependencies": { "viem": "^2.40.0" }, "hasInstallScript": true }, "sha512-ENRDY0KvlXxIG4xJaXGOftEEnvV7xrkN5dt2TKeSId4GGjl5m3mZbKFZ6IXRnKnbZoIiBrw6T//e+Dm7ljeMTw=="],
+    "evm-indexer-t3": ["evm-indexer-t3@https://files.gregskril.com/cdn/1383d0b80d006c3c4424e7939a9b88bfc86cb39e9363f399b0a9bd2bba6cd56a", { "dependencies": { "bun-types": "^1.2.8", "kysely": "^0.29.9", "typescript": "5.9.3" }, "peerDependencies": { "viem": "^2.40.0" }, "hasInstallScript": true }, "sha512-b4nmga5HzcCqSq++/inkpD5RL/Fx8VSurYFBpncKcpzS+gEG7rptTCgN6ET79OPoOlLUuYCb3MtmrGwRzA74Cw=="],
 
     "extend": ["extend@3.0.2", "", {}, "sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g=="],
 
