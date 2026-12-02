@@ -1,6 +1,6 @@
 # Indexer
 
-Indexes the three ZKsync governor contracts, the ZK token's delegation events and the capped minters, and serves the API the web app reads. Built on [evm-indexer-t3](https://github.com/gskril/evm-indexer-t3) and runs on Bun.
+Indexes the three ZKsync governor contracts, the ZK token's delegation events and the capped minters, and serves the API the web app reads. Built on [evm-indexer](https://github.com/gskril/evm-indexer) and runs on Bun.
 
 ## Endpoints
 

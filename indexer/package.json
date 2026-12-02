@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "evm-indexer-t3": "https://files.gregskril.com/cdn/c4486eb2bd7058f8dad3c6422c6d4ce0c458c8df3b9a1e2c98e9dac7f70ad54e",
+    "@gregskril/evm-indexer": "https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@801eead",
     "hono": "^4.13.13",
     "marked": "^17.0.1",
     "shared": "workspace:*",

@@ -1,4 +1,4 @@
-import { createIndexer } from 'evm-indexer-t3'
+import { createIndexer } from '@gregskril/evm-indexer'
 import {
   ZkCappedMinterV2,
   ZkCappedMinterV2Factory,

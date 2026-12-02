@@ -17,7 +17,7 @@
       "name": "indexer",
       "version": "0.0.1",
       "dependencies": {
-        "evm-indexer-t3": "https://files.gregskril.com/cdn/c4486eb2bd7058f8dad3c6422c6d4ce0c458c8df3b9a1e2c98e9dac7f70ad54e",
+        "@gregskril/evm-indexer": "https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@801eead",
         "hono": "^4.13.13",
         "marked": "^17.0.1",
         "shared": "workspace:*",
@@ -130,6 +130,8 @@
     "@floating-ui/utils": ["@floating-ui/utils@0.2.10", "", {}, "sha512-aGTxbpbg8/b5JfU1HXSrbH3wXZuLPJcNEcZQFMxLs3oSzgtVu6nFPkbbGGUvBcUjKV2YyB9Wxxabo+HEH9tcRQ=="],
 
     "@gemini-wallet/core": ["@gemini-wallet/core@0.3.1", "", { "dependencies": { "@metamask/rpc-errors": "7.0.2", "eventemitter3": "5.0.1" }, "peerDependencies": { "viem": ">=2.0.0" } }, "sha512-XP+/NRAaRV7Adlt6aFxrF/3a0i3qpxFTSVm/dzG+mceXTSgIGOUUT65w69ttLQ/GWEcAEQL/hKoV6PFAJA/DmQ=="],
+
+    "@gregskril/evm-indexer": ["@gregskril/evm-indexer@https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@801eead", { "dependencies": { "bun-types": "^1.2.8", "kysely": "^0.29.9", "typescript": "5.9.3" }, "peerDependencies": { "viem": "^2.40.0" }, "hasInstallScript": true }, "sha512-xXkOEoV4PsZsCZkSsA6LTxTN/9iEjeBl9Whz4gTByMQb+RuZRhmtni7dueRiVe7KUUfygvdCAxXGlg9j++a4Ow=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 
@@ -780,8 +782,6 @@
     "eventemitter3": ["eventemitter3@5.0.1", "", {}, "sha512-GWkBvjiSZK87ELrYOSESUYeVIc9mvLLf/nXalMOS5dYrgZq9o5OVkbZAVM06CVxYsCwH9BDZFPlQTlPA1j4ahA=="],
 
     "events": ["events@3.3.0", "", {}, "sha512-mQw+2fkQbALzQ7V0MY0IqdnXNOeTtP4r0lN9z7AAawCXgqea7bDii20AYrIBrFd/Hx0M2Ocz6S111CaFkUcb0Q=="],
-
-    "evm-indexer-t3": ["evm-indexer-t3@https://files.gregskril.com/cdn/c4486eb2bd7058f8dad3c6422c6d4ce0c458c8df3b9a1e2c98e9dac7f70ad54e", { "dependencies": { "bun-types": "^1.2.8", "kysely": "^0.29.9", "typescript": "5.9.3" }, "peerDependencies": { "viem": "^2.40.0" }, "hasInstallScript": true }, "sha512-f3aGpMqniDR+ISeeh/6QNqEmx86V9s7SrLH5+cWfeeVxyaxBcvWp3Nu2ALdpoqyvRxIIscZTlCDpLyvqnFJw8A=="],
 
     "extend": ["extend@3.0.2", "", {}, "sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g=="],
 

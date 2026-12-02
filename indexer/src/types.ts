@@ -1,4 +1,4 @@
-import type { Row } from 'evm-indexer-t3/schema'
+import type { Row } from '@gregskril/evm-indexer/schema'
 
 import type { schema } from './schema'
 
