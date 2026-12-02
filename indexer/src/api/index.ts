@@ -1,108 +1,154 @@
-import { replaceBigInts } from '@ponder/utils'
 import { Hono } from 'hono'
-import { eq, graphql } from 'ponder'
-import { db } from 'ponder:api'
-import schema from 'ponder:schema'
-import { type Address, getAddress, parseUnits } from 'viem'
+import { cors } from 'hono/cors'
+import { isAddress, parseUnits, zeroAddress } from 'viem'
 
-import { getPropQuorumReached } from '../utils'
-import { getPropStatus } from '../utils'
+import { indexer } from '../indexer'
+import type {
+  EnhancedProposal,
+  EnhancedProposalWithVotes,
+  GetDelegateResponse,
+  GetDelegatesResponse,
+  GetMintersResponse,
+} from '../types'
+import { getPropQuorumReached, getPropStatus, toJson } from '../utils'
 import { getDelegate, getDelegates } from './handlers'
 
-const app = new Hono()
+export const app = new Hono()
 
-app.use('/', graphql({ db, schema }))
-app.use('/graphql', graphql({ db, schema }))
+app.use('*', cors())
+
+// /health, /ready and /status come from the indexer.
+for (const path of ['/health', '/ready', '/status']) {
+  app.get(path, async (c) => (await indexer.fetch(c.req.raw))!)
+}
+
+// The views exist once the first build has caught up to the chain head.
+app.use('*', async (c, next) => {
+  if (!indexer.status().liveBuild) {
+    return c.json({ error: 'Indexer is still syncing' }, 503)
+  }
+  await next()
+})
 
 app.get('/proposals', async (c) => {
-  const governor = c.req.query('governor') as Address | undefined
+  const governor = c.req.query('governor')
 
-  let props
+  let query = indexer.db
+    .selectFrom('proposal')
+    .selectAll()
+    .orderBy('createdAtBlock', 'desc')
 
   if (governor) {
-    props = await db.query.proposal.findMany({
-      orderBy: (table, { desc }) => [desc(table.createdAtBlock)],
-      where: (cols, { eq }) => eq(cols.governor, governor),
-    })
-  } else {
-    props = await db.query.proposal.findMany({
-      orderBy: (table, { desc }) => [desc(table.createdAtBlock)],
-    })
+    if (!isAddress(governor)) {
+      return c.json({ error: 'Invalid governor address' }, 400)
+    }
+    query = query.where(
+      'governor',
+      '=',
+      governor.toLowerCase() as `0x${string}`
+    )
   }
 
-  if (!props) {
-    return c.json({ error: 'Proposals not found' }, 404)
-  }
+  const props = await query.execute()
 
-  const propsWithStatus = props.map((prop) => {
-    const status = getPropStatus(prop)
-    const quorumReached = getPropQuorumReached(prop)
-    return { status, quorumReached, ...prop }
-  })
+  const body: EnhancedProposal[] = props.map((prop) =>
+    toJson({
+      status: getPropStatus(prop),
+      quorumReached: getPropQuorumReached(prop),
+      ...prop,
+    })
+  )
 
-  return c.json(replaceBigInts(propsWithStatus, (v) => String(v)))
+  return c.json(body)
 })
 
 // TODO: Implement pagination of voters
 app.get('/proposals/:proposalId', async (c) => {
-  const proposalId = BigInt(c.req.param('proposalId'))
-  const prop = await db.query.proposal.findFirst({
-    where: (cols, { eq }) => eq(cols.id, proposalId),
-    with: {
-      votes: {
-        orderBy: (cols, { desc }) => [desc(cols.weight)],
-        where: (cols, { gte }) => gte(cols.weight, parseUnits('5000', 18)),
-      },
-    },
-  })
+  let proposalId: bigint
+  try {
+    proposalId = BigInt(c.req.param('proposalId'))
+  } catch {
+    return c.json({ error: 'Invalid proposal id' }, 400)
+  }
+
+  const prop = await indexer.db
+    .selectFrom('proposal')
+    .selectAll()
+    .where('id', '=', proposalId)
+    .executeTakeFirst()
 
   if (!prop) {
     return c.json({ error: 'Proposal not found' }, 404)
   }
 
-  const status = getPropStatus(prop)
-  const quorumReached = getPropQuorumReached(prop)
+  const votes = await indexer.db
+    .selectFrom('voteCastEvent')
+    .selectAll()
+    .where('proposalId', '=', proposalId)
+    .where('weight', '>=', parseUnits('5000', 18))
+    .orderBy('weight', 'desc')
+    .execute()
 
-  const top50Delegates = await db.query.account.findMany({
-    limit: 50,
-    orderBy: (cols, { desc }) => [desc(cols.votes)],
-    where: (cols, { isNotNull }) => isNotNull(cols.votes),
-  })
+  const top50Delegates = await indexer.db
+    .selectFrom('account')
+    .selectAll()
+    .where('votes', 'is not', null)
+    .orderBy('votes', 'desc')
+    .orderBy('address')
+    .limit(50)
+    .execute()
 
-  const didntVote = top50Delegates.filter((delegate) => {
-    return !prop.votes.some((vote) => vote.voter === delegate.address)
-  })
-
-  const enhancedProposal = replaceBigInts(
-    {
-      status,
-      quorumReached,
-      didntVote,
-      ...prop,
-    },
-    (v) => String(v)
+  const didntVote = top50Delegates.filter(
+    (delegate) => !votes.some((vote) => vote.voter === delegate.address)
   )
 
-  return c.json(enhancedProposal)
+  const body: EnhancedProposalWithVotes = toJson({
+    status: getPropStatus(prop),
+    quorumReached: getPropQuorumReached(prop),
+    didntVote,
+    ...prop,
+    votes,
+  })
+
+  return c.json(body)
 })
 
 app.get('/delegates', async (c) => {
   const limit = Math.min(Number(c.req.query('limit')) || 50, 50)
-  const offset = Number(c.req.query('offset')) || 0
+  const offset = Math.max(Number(c.req.query('offset')) || 0, 0)
   const q = c.req.query('q') || ''
 
-  const delegates = await getDelegates({ limit, offset, q })
-  return c.json(replaceBigInts(delegates, (v) => String(v)))
+  const body: GetDelegatesResponse = toJson(
+    await getDelegates({ limit, offset, q })
+  )
+  return c.json(body)
 })
 
 app.get('/delegates/:address', async (c) => {
-  const address = getAddress(c.req.param('address'))
+  const address = c.req.param('address')
+  if (!isAddress(address)) {
+    return c.json({ error: 'Invalid address' }, 400)
+  }
+
   const delegate = await getDelegate(address)
   if (!delegate) {
     return c.json({ error: 'Delegate not found' }, 404)
   }
 
-  return c.json(replaceBigInts(delegate, (v) => String(v)))
+  const body: GetDelegateResponse = toJson(delegate)
+  return c.json(body)
 })
 
-export default app
+// Capped minters with a minter set, newest first.
+app.get('/minters', async (c) => {
+  const minters = await indexer.db
+    .selectFrom('cappedMinter')
+    .selectAll()
+    .where('minter', '!=', zeroAddress)
+    .orderBy('createdAt', 'desc')
+    .limit(100)
+    .execute()
+
+  const body: GetMintersResponse = toJson(minters)
+  return c.json(body)
+})

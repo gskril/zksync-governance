@@ -13,6 +13,8 @@ yarn-error.log*
 # Env files
 .env*.local
 
-# Ponder
-/generated/
-/.ponder/
+# Local SQLite database
+/indexer.db*
+
+# Built types for the web app
+/dist/

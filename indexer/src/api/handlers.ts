@@ -1,6 +1,13 @@
-import { db, publicClients } from 'ponder:api'
 import { delegateNames } from 'shared'
-import { type Address, isAddress } from 'viem'
+import { type Address, createPublicClient, http, isAddress } from 'viem'
+import { mainnet } from 'viem/chains'
+
+import { indexer } from '../indexer'
+
+const ens = createPublicClient({
+  chain: mainnet,
+  transport: http(process.env.ETH_RPC_URL),
+})
 
 type GetDelegatesParams = {
   limit: number
@@ -8,125 +15,118 @@ type GetDelegatesParams = {
   q?: string
 }
 
-export async function getDelegates({
-  limit,
-  offset,
-  q: _q,
-}: GetDelegatesParams) {
-  const currentUnitTimestamp = new Date().getTime() / 1000
+/** Hex columns are stored lowercase. */
+const lower = (a: string) => a.toLowerCase() as Address
 
-  const latest5Proposals = await db.query.proposal.findMany({
-    orderBy: (cols, { desc }) => [desc(cols.createdAtBlock)],
-    where: (cols, { lte }) =>
-      lte(cols.startTimestamp, BigInt(Math.floor(currentUnitTimestamp))),
-    limit: 5,
-  })
+async function resolveQuery(q: string): Promise<Address | undefined> {
+  if (isAddress(q)) return lower(q)
+
+  if (q.includes('.') && q.length > 3) {
+    // ENS lookup
+    const address = await ens.getEnsAddress({ name: q })
+    return address ? lower(address) : undefined
+  }
+
+  // Manual name lookup
+  const manualName = Object.entries(delegateNames).find(
+    ([, name]) => name.toLowerCase() === q.toLowerCase()
+  )
+  return manualName ? lower(manualName[0]) : undefined
+}
+
+export async function getDelegates({ limit, offset, q }: GetDelegatesParams) {
+  const now = BigInt(Math.floor(Date.now() / 1000))
+
+  const latest5Proposals = await indexer.db
+    .selectFrom('proposal')
+    .select('id')
+    .where('startTimestamp', '<=', now)
+    .orderBy('createdAtBlock', 'desc')
+    .limit(5)
+    .execute()
 
   const latest5ProposalIds = latest5Proposals.map((proposal) => proposal.id)
 
-  let delegatesWithoutVotes
+  let accounts = indexer.db
+    .selectFrom('account')
+    .selectAll()
+    .orderBy('votes', 'desc')
+    .orderBy('address') // ties (equal votes) in a stable order, so pages don't overlap
+    .limit(limit)
+    .offset(offset)
 
-  if (_q) {
-    let q: Address | undefined
-
-    if (isAddress(_q)) {
-      q = _q
-    } else if (_q.includes('.') && _q.length > 3) {
-      // ENS lookup
-      const address = await publicClients['mainnet'].getEnsAddress({ name: _q })
-      if (address) {
-        q = address
-      }
-    } else {
-      // Manual name lookup
-      const manualName = Object.entries(delegateNames).find(
-        ([_, name]) => name.toLowerCase() === _q.toLowerCase()
-      )
-      if (manualName) {
-        q = manualName[0] as Address
-      }
-    }
-
-    if (!q) {
-      return []
-    }
-
-    delegatesWithoutVotes = await db.query.account.findMany({
-      limit,
-      offset,
-      orderBy: (cols, { desc }) => [desc(cols.votes)],
-      where: (cols, { eq }) => eq(cols.address, q),
-    })
+  if (q) {
+    const address = await resolveQuery(q)
+    if (!address) return []
+    accounts = accounts.where('address', '=', address)
   } else {
-    delegatesWithoutVotes = await db.query.account.findMany({
-      limit,
-      offset,
-      orderBy: (cols, { desc }) => [desc(cols.votes)],
-      where: (cols, { isNotNull }) => isNotNull(cols.votes),
-    })
+    accounts = accounts.where('votes', 'is not', null)
   }
 
-  const votes = await db.query.voteCastEvent.findMany({
-    where: (cols, { inArray, and }) =>
-      and(
-        inArray(cols.proposalId, latest5ProposalIds),
-        inArray(
-          cols.voter,
-          delegatesWithoutVotes.map((delegate) => delegate.address)
-        )
-      ),
-  })
+  const delegates = await accounts.execute()
 
-  const delegatesWithVotes = delegatesWithoutVotes.map((delegate) => {
-    const voteCasts = votes.filter((vote) => vote.voter === delegate.address)
+  const votes =
+    latest5ProposalIds.length && delegates.length
+      ? await indexer.db
+          .selectFrom('voteCastEvent')
+          .selectAll()
+          .where('proposalId', 'in', latest5ProposalIds)
+          .where(
+            'voter',
+            'in',
+            delegates.map((delegate) => delegate.address)
+          )
+          .execute()
+      : []
+
+  // Fill in a vote with support -1 for each of the latest 5 proposals the delegate missed
+  return delegates.map((delegate) => {
+    const voteCasts = latest5ProposalIds.map(
+      (proposalId) =>
+        votes.find(
+          (vote) =>
+            vote.voter === delegate.address && vote.proposalId === proposalId
+        ) ?? { proposalId, support: -1 as const }
+    )
     return { ...delegate, voteCasts }
   })
-
-  // Insert the missed vote with support -1 only if it is actually missed
-  // Account for number precision loss at some point (idk why or where)
-  const delegates = delegatesWithVotes.map((delegate) => {
-    const voteCasts = latest5ProposalIds.map((proposalId) => {
-      const voteCast = delegate.voteCasts.find(
-        (voteCast) => voteCast.proposalId === proposalId
-      )
-
-      // Workaround for Ponder's precision loss bug
-      if (voteCast) {
-        voteCast.proposalId = proposalId
-        return voteCast
-      }
-
-      return {
-        proposalId,
-        support: -1,
-      }
-    })
-    return { ...delegate, voteCasts }
-  })
-
-  return delegates
 }
 
 export async function getDelegate(address: Address) {
-  // We can't use the relationship here with `voteCasts` due to a Ponder precision loss bug
-  const delegate = await db.query.account.findFirst({
-    where: (cols, { eq }) => eq(cols.address, address),
-  })
-
-  const voteCasts = await db.query.voteCastEvent.findMany({
-    where: (cols, { eq }) => eq(cols.voter, address),
-    orderBy: (cols, { desc }) => [desc(cols.proposalStartTimestamp)],
-    with: {
-      proposal: true,
-    },
-  })
+  const delegate = await indexer.db
+    .selectFrom('account')
+    .selectAll()
+    .where('address', '=', lower(address))
+    .executeTakeFirst()
 
   if (!delegate) {
     return null
   }
 
-  return {
-    ...delegate,
-    voteCasts,
-  }
+  const votes = await indexer.db
+    .selectFrom('voteCastEvent')
+    .selectAll()
+    .where('voter', '=', delegate.address)
+    .orderBy('proposalStartTimestamp', 'desc')
+    .execute()
+
+  const proposals = votes.length
+    ? await indexer.db
+        .selectFrom('proposal')
+        .selectAll()
+        .where(
+          'id',
+          'in',
+          votes.map((vote) => vote.proposalId)
+        )
+        .execute()
+    : []
+
+  // Every vote has its proposal (VoteCast can't precede ProposalCreated on the same governor).
+  const voteCasts = votes.flatMap((vote) => {
+    const proposal = proposals.find((p) => p.id === vote.proposalId)
+    return proposal ? [{ ...vote, proposal }] : []
+  })
+
+  return { ...delegate, voteCasts }
 }

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { env } from '@/lib/env'
 
-const url = new URL('/status', env.PONDER_URL).toString()
+const url = new URL('/status', env.INDEXER_URL).toString()
 
 export function IndexerStatus() {
   const { data } = useQuery({
@@ -14,21 +14,12 @@ export function IndexerStatus() {
       try {
         const res = await fetch(url)
         const json = (await res.json()) as {
-          zkSync: {
-            id: number
-            block: {
-              number: number
-              timestamp: number
-            }
+          ready: boolean
+          chains: {
+            zkSync?: { cursor: string; head: string | null; ready: boolean }
           }
         }
-
-        const currentTimestamp = Math.floor(Date.now() / 1000)
-
-        // Check if the current timestamp is within 90 seconds of the block timestamp
-        const isReady = currentTimestamp - json.zkSync.block.timestamp < 90
-
-        return { isReady, status: json }
+        return { isReady: json.ready, status: json.chains.zkSync ?? null }
       } catch (error) {
         console.error('Failed to fetch indexer status', error)
         return { isReady: false, status: null }
@@ -50,11 +41,11 @@ export function IndexerStatus() {
     return (
       <div className="w-full bg-brand-primary/5 p-2 text-center text-sm">
         <span>
-          Data is being indexed... Currently at{' '}
-          {new Intl.DateTimeFormat('en-US', {
-            dateStyle: 'medium',
-            timeStyle: 'medium',
-          }).format(new Date(status.zkSync.block.timestamp * 1000))}
+          Data is being indexed... Currently at block{' '}
+          {Number(status.cursor).toLocaleString('en-US')}
+          {status.head
+            ? ` of ${Number(status.head).toLocaleString('en-US')}`
+            : ''}
         </span>
       </div>
     )

@@ -1,6 +1,6 @@
 export const ZkTokenGovernor = {
   address: '0xb83FF6501214ddF40C91C9565d095400f3F45746',
-  startBlock: 55519658, // When the contract was deployed, so Ponder knows where to start indexing
+  startBlock: 55519658, // When the contract was deployed, so the indexer knows where to start
   abi: [
     {
       inputs: [

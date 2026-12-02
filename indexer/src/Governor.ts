@@ -1,51 +1,52 @@
-import { replaceBigInts } from '@ponder/utils'
-import { ponder } from 'ponder:registry'
-import {
-  proposal,
-  proposalCanceledEvent,
-  proposalCreatedEvent,
-  proposalExecutedEvent,
-  proposalExtendedEvent,
-  proposalQueuedEvent,
-  timelockChangeEvent,
-  voteCastEvent,
-} from 'ponder:schema'
-import { keccak256, toHex } from 'viem/utils'
+import { ZkTokenGovernor } from 'shared/contracts'
+import { keccak256, toHex } from 'viem'
 
+import { indexer } from './indexer'
 import { getSummary, getTitle, removeTitle } from './utils'
 
-ponder.on('Governor:ProposalCanceled', async ({ event, context }) => {
-  await context.db.insert(proposalCanceledEvent).values({
-    ...event.args,
+indexer.on('Governor:ProposalCanceled', async ({ event, db }) => {
+  await db.insert('proposalCanceledEvent', {
     id: event.id,
     timestamp: event.block.timestamp,
+    proposalId: event.args.proposalId,
   })
 
-  await context.db.update(proposal, { id: event.args.proposalId }).set({
-    canceledAtTimestamp: event.block.timestamp,
-  })
+  await db.update(
+    'proposal',
+    { id: event.args.proposalId },
+    { canceledAtTimestamp: event.block.timestamp }
+  )
 })
 
-ponder.on('Governor:ProposalCreated', async ({ event, context }) => {
-  await context.db.insert(proposalCreatedEvent).values({
-    ...event.args,
+indexer.on('Governor:ProposalCreated', async ({ event, db, client }) => {
+  const args = event.args
+  const values = args.values.map((v) => String(v))
+
+  await db.insert('proposalCreatedEvent', {
     id: event.id,
     timestamp: event.block.timestamp,
-    values: replaceBigInts(event.args.values, (v) => String(v)),
+    proposalId: args.proposalId,
+    proposer: args.proposer,
+    targets: args.targets,
+    values,
+    signatures: args.signatures,
+    calldatas: args.calldatas,
+    voteStart: args.voteStart,
+    voteEnd: args.voteEnd,
+    description: args.description,
   })
 
   // Minimum number of cast voted required for a proposal to be successful
-  const quorum = await context.client.readContract({
-    abi: context.contracts.Governor.abi,
+  const quorum = await client.readContract({
+    abi: ZkTokenGovernor.abi,
     address: event.log.address,
     functionName: 'quorum',
     args: [event.block.timestamp - 1n],
   })
 
-  await context.db.insert(proposal).values({
-    ...event.args,
-    id: event.args.proposalId,
-    title: getTitle(event.args.description),
+  await db.insert('proposal', {
+    id: args.proposalId,
+    title: getTitle(args.description),
     createdAtBlock: event.block.number,
     createdAtTimestamp: event.block.timestamp,
     quorum,
@@ -53,99 +54,106 @@ ponder.on('Governor:ProposalCreated', async ({ event, context }) => {
     againstVotes: 0n,
     abstainVotes: 0n,
     createTransaction: event.transaction.hash,
-    descriptionHash: keccak256(toHex(event.args.description)),
-    summary: getSummary(event.args.description),
-    startTimestamp: event.args.voteStart,
-    endTimestamp: event.args.voteEnd,
+    descriptionHash: keccak256(toHex(args.description)),
+    summary: getSummary(args.description),
+    startTimestamp: args.voteStart,
+    endTimestamp: args.voteEnd,
     governor: event.log.address,
-
-    // Format raw args
-    values: replaceBigInts(event.args.values, (v) => String(v)),
-    description: removeTitle(event.args.description),
+    proposer: args.proposer,
+    targets: args.targets,
+    values,
+    signatures: args.signatures,
+    calldatas: args.calldatas,
+    description: removeTitle(args.description),
   })
 })
 
-ponder.on('Governor:ProposalExtended', async ({ event, context }) => {
-  await context.db.insert(proposalExtendedEvent).values({
-    ...event.args,
+indexer.on('Governor:ProposalExtended', async ({ event, db }) => {
+  await db.insert('proposalExtendedEvent', {
     id: event.id,
     timestamp: event.block.timestamp,
+    proposalId: event.args.proposalId,
+    extendedDeadline: event.args.extendedDeadline,
   })
 
-  await context.db.update(proposal, { id: event.args.proposalId }).set({
-    endTimestamp: event.args.extendedDeadline,
-  })
+  await db.update(
+    'proposal',
+    { id: event.args.proposalId },
+    { endTimestamp: event.args.extendedDeadline }
+  )
 })
 
-ponder.on('Governor:ProposalExecuted', async ({ event, context }) => {
-  await context.db.insert(proposalExecutedEvent).values({
-    ...event.args,
-    id: event.id,
-    timestamp: event.block.timestamp,
-    transaction: event.transaction.hash,
-  })
-
-  await context.db.update(proposal, { id: event.args.proposalId }).set({
-    executedAtTimestamp: event.block.timestamp,
-    executeTransaction: event.transaction.hash,
-  })
-})
-
-ponder.on('Governor:ProposalQueued', async ({ event, context }) => {
-  await context.db.insert(proposalQueuedEvent).values({
-    ...event.args,
-    id: event.id,
-    timestamp: event.block.timestamp,
-  })
-
-  await context.db.update(proposal, { id: event.args.proposalId }).set({
-    queuedAtTimestamp: event.block.timestamp,
-  })
-})
-
-ponder.on('Governor:TimelockChange', async ({ event, context }) => {
-  await context.db.insert(timelockChangeEvent).values({
-    ...event.args,
-    id: event.id,
-    timestamp: event.block.timestamp,
-  })
-})
-
-ponder.on('Governor:VoteCast', async ({ event, context }) => {
-  const proposalRow = await context.db.find(proposal, {
-    id: event.args.proposalId,
-  })
-
-  // 0 = for, 1 = against, 2 = abstain
-  await context.db.insert(voteCastEvent).values({
-    ...event.args,
+indexer.on('Governor:ProposalExecuted', async ({ event, db }) => {
+  await db.insert('proposalExecutedEvent', {
     id: event.id,
     timestamp: event.block.timestamp,
     transaction: event.transaction.hash,
-    proposalStartTimestamp: proposalRow?.startTimestamp ?? 0n,
+    proposalId: event.args.proposalId,
   })
 
-  if (event.args.support === 0) {
-    await context.db
-      .update(proposal, { id: event.args.proposalId })
-      .set((row) => ({
-        againstVotes: row.againstVotes + event.args.weight,
-      }))
-  }
+  await db.update(
+    'proposal',
+    { id: event.args.proposalId },
+    {
+      executedAtTimestamp: event.block.timestamp,
+      executeTransaction: event.transaction.hash,
+    }
+  )
+})
 
-  if (event.args.support === 1) {
-    await context.db
-      .update(proposal, { id: event.args.proposalId })
-      .set((row) => ({
-        forVotes: row.forVotes + event.args.weight,
-      }))
-  }
+indexer.on('Governor:ProposalQueued', async ({ event, db }) => {
+  await db.insert('proposalQueuedEvent', {
+    id: event.id,
+    timestamp: event.block.timestamp,
+    proposalId: event.args.proposalId,
+    eta: event.args.eta,
+  })
 
-  if (event.args.support === 2) {
-    await context.db
-      .update(proposal, { id: event.args.proposalId })
-      .set((row) => ({
-        abstainVotes: row.abstainVotes + event.args.weight,
-      }))
+  await db.update(
+    'proposal',
+    { id: event.args.proposalId },
+    { queuedAtTimestamp: event.block.timestamp }
+  )
+})
+
+indexer.on('Governor:TimelockChange', async ({ event, db }) => {
+  await db.insert('timelockChangeEvent', {
+    id: event.id,
+    timestamp: event.block.timestamp,
+    oldTimelock: event.args.oldTimelock,
+    newTimelock: event.args.newTimelock,
+  })
+})
+
+indexer.on('Governor:VoteCast', async ({ event, db }) => {
+  const args = event.args
+  const proposal = await db.find('proposal', { id: args.proposalId })
+
+  await db.insert('voteCastEvent', {
+    id: event.id,
+    timestamp: event.block.timestamp,
+    transaction: event.transaction.hash,
+    voter: args.voter,
+    proposalId: args.proposalId,
+    proposalStartTimestamp: proposal?.startTimestamp ?? 0n,
+    support: args.support,
+    weight: args.weight,
+    reason: args.reason,
+  })
+
+  // 0 = against, 1 = for, 2 = abstain
+  const column =
+    args.support === 0
+      ? 'againstVotes'
+      : args.support === 1
+        ? 'forVotes'
+        : args.support === 2
+          ? 'abstainVotes'
+          : undefined
+
+  if (column) {
+    await db.update('proposal', { id: args.proposalId }, (row) => ({
+      [column]: row[column] + args.weight,
+    }))
   }
 })
