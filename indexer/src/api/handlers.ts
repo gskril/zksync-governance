@@ -3,6 +3,15 @@ import { type Address, createPublicClient, http, isAddress } from 'viem'
 import { mainnet } from 'viem/chains'
 
 import { indexer } from '../indexer'
+import { schema } from '../schema'
+import { PROPOSAL_DETAIL_COLUMNS, type ProposalSummary } from '../types'
+
+/** Every proposal column except the detail-only ones. */
+export const proposalSummaryColumns = Object.keys(
+  schema.proposal.columns
+).filter(
+  (c) => !(PROPOSAL_DETAIL_COLUMNS as readonly string[]).includes(c)
+) as (keyof ProposalSummary)[]
 
 const ens = createPublicClient({
   chain: mainnet,
@@ -113,7 +122,7 @@ export async function getDelegate(address: Address) {
   const proposals = votes.length
     ? await indexer.db
         .selectFrom('proposal')
-        .selectAll()
+        .select(proposalSummaryColumns)
         .where(
           'id',
           'in',

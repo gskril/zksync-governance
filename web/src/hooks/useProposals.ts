@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { EnhancedProposal } from 'indexer/types'
+import { EnhancedProposalSummary } from 'indexer/types'
 import { Address } from 'viem'
 
 import { env } from '@/lib/env'
@@ -31,7 +31,7 @@ export async function getProposals({ governor }: ProposalsArgs = {}) {
 
   try {
     const json = await response.json()
-    const data = json as EnhancedProposal[]
+    const data = json as EnhancedProposalSummary[]
 
     return data
   } catch (error) {
