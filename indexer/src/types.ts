@@ -22,10 +22,33 @@ export type ReplaceBigInts<T> = T extends bigint
       : T
 
 type Proposal = Row<typeof schema.proposal>
+
+/**
+ * Proposal columns only the proposal page needs. List responses (`/proposals`, the proposals in
+ * `/delegates/:address`) leave them out: the calldata and descriptions are ~95% of their size.
+ */
+export const PROPOSAL_DETAIL_COLUMNS = [
+  'description',
+  'calldatas',
+  'targets',
+  'values',
+  'signatures',
+] as const
+export type ProposalSummary = Omit<
+  Proposal,
+  (typeof PROPOSAL_DETAIL_COLUMNS)[number]
+>
 type VoteCast = Row<typeof schema.voteCastEvent>
 type Account = Row<typeof schema.account>
 type CappedMinter = Row<typeof schema.cappedMinter>
 
+/** A proposal as `/proposals` returns it. */
+export type EnhancedProposalSummary = ReplaceBigInts<ProposalSummary> & {
+  status: Status
+  quorumReached: boolean
+}
+
+/** A full proposal, as `/proposals/:id` returns it. */
 export type EnhancedProposal = ReplaceBigInts<Proposal> & {
   status: Status
   quorumReached: boolean
@@ -42,7 +65,7 @@ export type GetDelegatesResponse = (ReplaceBigInts<Account> & {
 
 export type GetDelegateResponse = ReplaceBigInts<Account> & {
   voteCasts: (ReplaceBigInts<VoteCast> & {
-    proposal: ReplaceBigInts<Proposal>
+    proposal: ReplaceBigInts<ProposalSummary>
   })[]
 }
 

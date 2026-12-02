@@ -1,6 +1,6 @@
 'use client'
 
-import { EnhancedProposal } from 'indexer/types'
+import { EnhancedProposalSummary } from 'indexer/types'
 import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -35,7 +35,7 @@ import {
 } from '@/lib/utils'
 
 type Props = {
-  proposals: EnhancedProposal[]
+  proposals: EnhancedProposalSummary[]
 }
 
 export function ProposalsClient({ proposals: allProposals }: Props) {

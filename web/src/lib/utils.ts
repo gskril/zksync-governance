@@ -1,5 +1,5 @@
 import { type ClassValue, clsx } from 'clsx'
-import { EnhancedProposal } from 'indexer/types'
+import { EnhancedProposalSummary } from 'indexer/types'
 import {
   ZkGovOpsGovernor,
   ZkProtocolGovernor,
@@ -41,7 +41,7 @@ export function formatTimestamp(
   return base
 }
 
-export function getTotalVotes(proposal: EnhancedProposal) {
+export function getTotalVotes(proposal: EnhancedProposalSummary) {
   return (
     BigInt(proposal.forVotes) +
     BigInt(proposal.againstVotes) +
@@ -84,7 +84,7 @@ export function nameWithFallback(
   return truncateAddress(address)
 }
 
-export function getQuorumProgress(proposal: EnhancedProposal) {
+export function getQuorumProgress(proposal: EnhancedProposalSummary) {
   const forVotes = parseVotes(proposal.forVotes)
   const quorum = parseVotes(proposal.quorum)
 
@@ -96,7 +96,7 @@ export function getQuorumProgress(proposal: EnhancedProposal) {
 
 export function getPercentageOfTotalVotes(
   numerator: string,
-  proposal: EnhancedProposal
+  proposal: EnhancedProposalSummary
 ) {
   const againstVotes = parseVotes(proposal.againstVotes)
   const forVotes = parseVotes(proposal.forVotes)

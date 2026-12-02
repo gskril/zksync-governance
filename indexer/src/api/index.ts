@@ -4,14 +4,14 @@ import { isAddress, parseUnits, zeroAddress } from 'viem'
 
 import { indexer } from '../indexer'
 import type {
-  EnhancedProposal,
+  EnhancedProposalSummary,
   EnhancedProposalWithVotes,
   GetDelegateResponse,
   GetDelegatesResponse,
   GetMintersResponse,
 } from '../types'
 import { getPropQuorumReached, getPropStatus, toJson } from '../utils'
-import { getDelegate, getDelegates } from './handlers'
+import { getDelegate, getDelegates, proposalSummaryColumns } from './handlers'
 
 export const app = new Hono()
 
@@ -35,7 +35,7 @@ app.get('/proposals', async (c) => {
 
   let query = indexer.db
     .selectFrom('proposal')
-    .selectAll()
+    .select(proposalSummaryColumns)
     .orderBy('createdAtBlock', 'desc')
 
   if (governor) {
@@ -51,7 +51,7 @@ app.get('/proposals', async (c) => {
 
   const props = await query.execute()
 
-  const body: EnhancedProposal[] = props.map((prop) =>
+  const body: EnhancedProposalSummary[] = props.map((prop) =>
     toJson({
       status: getPropStatus(prop),
       quorumReached: getPropQuorumReached(prop),
