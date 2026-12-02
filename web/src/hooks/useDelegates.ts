@@ -21,7 +21,7 @@ export async function getDelegates({ page, q }: GetDelegatesParams) {
 
   try {
     const response = await fetch(
-      `${env.PONDER_URL}/delegates?${query.toString()}`
+      `${env.INDEXER_URL}/delegates?${query.toString()}`
     )
     const json = await response.json()
     const data = json as GetDelegatesResponse

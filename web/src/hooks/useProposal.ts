@@ -14,7 +14,7 @@ export function useProposal(id: string) {
 
 export async function getProposal(id: string) {
   const path = `/proposals/${id}`
-  const url = new URL(path, env.PONDER_URL).toString()
+  const url = new URL(path, env.INDEXER_URL).toString()
 
   const response = await fetch(url)
   if (!response.ok) {

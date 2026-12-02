@@ -25,7 +25,7 @@ export async function getProposals({ governor }: ProposalsArgs = {}) {
     queryParams.set('governor', governor)
   }
   const url =
-    new URL(path, env.PONDER_URL).toString() + '?' + queryParams.toString()
+    new URL(path, env.INDEXER_URL).toString() + '?' + queryParams.toString()
 
   const response = await fetch(url)
 

@@ -1,7 +1,7 @@
 const vercelUrl = process.env.NEXT_PUBLIC_VERCEL_URL
 
 export const env = {
-  PONDER_URL: process.env.NEXT_PUBLIC_PONDER_URL!,
+  INDEXER_URL: process.env.NEXT_PUBLIC_INDEXER_URL!,
   ZKSYNC_RPC_URL: process.env.NEXT_PUBLIC_ZKSYNC_RPC_URL!,
   ZKSYNC_RPC_URL_FALLBACK:
     process.env.NEXT_PUBLIC_ZKSYNC_RPC_URL_FALLBACK ?? '',
