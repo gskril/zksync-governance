@@ -9,6 +9,7 @@ import type {
   GetDelegateResponse,
   GetDelegatesResponse,
   GetMintersResponse,
+  Status,
 } from '../types'
 import { getPropQuorumReached, getPropStatus, toJson } from '../utils'
 import { getDelegate, getDelegates, proposalSummaryColumns } from './handlers'
@@ -23,11 +24,19 @@ export const CACHE = {
    * `stale-while-revalidate`: browsers honor it too, and would show pre-vote totals for a minute.
    */
   data: 'public, max-age=0, s-maxage=10, stale-if-error=600',
+  /** A proposal whose votes and status can't change any more */
+  final: 'public, max-age=0, s-maxage=3600, stale-if-error=86400',
   /** A bad request, or something that doesn't exist yet but might be created soon */
   missing: 'public, max-age=0, s-maxage=10',
   /** Health checks, the syncing 503 and errors must always reach the origin */
   none: 'no-store',
 } as const
+
+/** Proposals in these states can't get new votes or change status. */
+const FINAL: Status[] = ['executed', 'canceled', 'defeated']
+
+/** Proposals in these states take votes now, or will soon (`pending` turns `active` on a timer). */
+const VOTING: Status[] = ['pending', 'active']
 
 function cacheFor(status: number) {
   if (status >= 200 && status < 300) return CACHE.data
@@ -103,6 +112,11 @@ app.get('/proposals', async (c) => {
     })
   )
 
+  // A voter should see their vote as soon as the indexer has it, so nothing is cached while any
+  // listed proposal is taking votes.
+  const voting = body.some((prop) => VOTING.includes(prop.status))
+  if (voting) c.header('Cache-Control', CACHE.none)
+
   return c.json(body)
 })
 
@@ -153,6 +167,11 @@ app.get('/proposals/:proposalId', async (c) => {
     ...prop,
     votes,
   })
+
+  // See /proposals: a proposal taking votes is never cached. Others refresh every 10 s, since
+  // they can still be queued or executed. Finished ones can't change.
+  if (VOTING.includes(body.status)) c.header('Cache-Control', CACHE.none)
+  if (FINAL.includes(body.status)) c.header('Cache-Control', CACHE.final)
 
   return c.json(body)
 })
