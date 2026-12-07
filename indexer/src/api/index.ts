@@ -32,11 +32,29 @@ export const CACHE = {
   none: 'no-store',
 } as const
 
-/** Proposals in these states can't get new votes or change status. */
-const FINAL: Status[] = ['executed', 'canceled', 'defeated']
-
 /** Proposals in these states take votes now, or will soon (`pending` turns `active` on a timer). */
 const VOTING: Status[] = ['pending', 'active']
+
+/**
+ * `defeated` comes from the clock and the indexed totals, so right after the deadline a proposal can
+ * look defeated while its last votes are still being indexed. Wait this long before trusting it.
+ */
+const DEFEAT_SETTLE_SECONDS = 60 * 60
+
+/**
+ * A voter should see their vote as soon as the indexer has it, so a proposal taking votes is never
+ * cached. Finished ones can't change. Others refresh every 10 s: they can still be queued or executed.
+ */
+function proposalCache(prop: { status: Status; endTimestamp: string }) {
+  if (VOTING.includes(prop.status)) return CACHE.none
+  if (prop.status === 'executed' || prop.status === 'canceled')
+    return CACHE.final
+  if (prop.status === 'defeated') {
+    const settledAt = Number(prop.endTimestamp) + DEFEAT_SETTLE_SECONDS
+    if (Date.now() / 1000 > settledAt) return CACHE.final
+  }
+  return CACHE.data
+}
 
 function cacheFor(status: number) {
   if (status >= 200 && status < 300) return CACHE.data
@@ -112,11 +130,6 @@ app.get('/proposals', async (c) => {
     })
   )
 
-  // A voter should see their vote as soon as the indexer has it, so nothing is cached while any
-  // listed proposal is taking votes.
-  const voting = body.some((prop) => VOTING.includes(prop.status))
-  if (voting) c.header('Cache-Control', CACHE.none)
-
   return c.json(body)
 })
 
@@ -168,10 +181,7 @@ app.get('/proposals/:proposalId', async (c) => {
     votes,
   })
 
-  // See /proposals: a proposal taking votes is never cached. Others refresh every 10 s, since
-  // they can still be queued or executed. Finished ones can't change.
-  if (VOTING.includes(body.status)) c.header('Cache-Control', CACHE.none)
-  if (FINAL.includes(body.status)) c.header('Cache-Control', CACHE.final)
+  c.header('Cache-Control', proposalCache(body))
 
   return c.json(body)
 })
