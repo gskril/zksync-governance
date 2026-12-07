@@ -13,13 +13,54 @@ import type {
 import { getPropQuorumReached, getPropStatus, toJson } from '../utils'
 import { getDelegate, getDelegates, proposalSummaryColumns } from './handlers'
 
+/**
+ * Responses are the same for everyone, so Railway's CDN can serve them from the edge (enable it on
+ * the service). Browsers always revalidate: the web app keeps its own cache.
+ */
+export const CACHE = {
+  /** New votes show up within ~10 s. Stale data beats an error while the indexer restarts. */
+  data: 'public, max-age=0, s-maxage=10, stale-while-revalidate=60, stale-if-error=600',
+  /** A bad request, or something that doesn't exist yet but might be created soon */
+  missing: 'public, max-age=0, s-maxage=10',
+  /** Health checks, the syncing 503 and errors must always reach the origin */
+  none: 'no-store',
+} as const
+
+function cacheFor(status: number) {
+  if (status >= 200 && status < 300) return CACHE.data
+  if (status === 400 || status === 404) return CACHE.missing
+  return CACHE.none
+}
+
 export const app = new Hono()
 
-app.use('*', cors())
+// The web app calls the API from the browser. No cookies or auth are involved, so any origin will
+// do, and a wildcard keeps responses cacheable without `Vary: Origin`.
+app.use('*', cors({ origin: '*', allowMethods: ['GET', 'HEAD', 'OPTIONS'] }))
+
+// Every response gets a Cache-Control from its status, unless its route set one.
+app.use('*', async (c, next) => {
+  await next()
+  if (!c.res.headers.has('Cache-Control')) {
+    c.res.headers.set('Cache-Control', cacheFor(c.res.status))
+  }
+})
+
+app.onError((error, c) => {
+  console.error(error)
+  return c.json({ error: 'Internal server error' }, 500)
+})
+
+app.notFound((c) => c.json({ error: 'Not found' }, 404))
 
 // /health, /ready and /status come from the indexer.
 for (const path of ['/health', '/ready', '/status']) {
-  app.get(path, async (c) => (await indexer.fetch(c.req.raw))!)
+  app.get(path, async (c) => {
+    const res = (await indexer.fetch(c.req.raw))!
+    const headers = new Headers(res.headers)
+    headers.set('Cache-Control', CACHE.none)
+    return new Response(res.body, { status: res.status, headers })
+  })
 }
 
 // The views exist once the first build has caught up to the chain head.
