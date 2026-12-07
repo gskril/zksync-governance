@@ -18,5 +18,7 @@ export function summarize(markdown: string, max = 200) {
     .trim()
 
   if (text.length <= max) return text
-  return `${text.slice(0, text.lastIndexOf(' ', max - 1))}…`
+  // Cut at the last space that leaves room for the ellipsis, else mid-word
+  const space = text.lastIndexOf(' ', max - 1)
+  return `${text.slice(0, space > 0 ? space : max - 1)}…`
 }

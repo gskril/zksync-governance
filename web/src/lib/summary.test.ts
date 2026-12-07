@@ -16,6 +16,12 @@ describe('summarize', () => {
     )
   })
 
+  test('cuts a long word at the limit', () => {
+    const cut = summarize('x'.repeat(300))
+    expect(cut).toBe(`${'x'.repeat(199)}…`)
+    expect(cut.length).toBe(200)
+  })
+
   test('cuts long text at a word', () => {
     expect(summarize('one two three four', 12)).toBe('one two…')
   })

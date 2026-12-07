@@ -13,7 +13,7 @@ It's a [Next.js](https://nextjs.org) 16 app (App Router, Turbopack, [Cache Compo
   - Everything else, including the proposal list, is refreshed every 60 seconds and never served more than 5 minutes old.
   - A failed indexer read is retried after 10 seconds, so the build never depends on the indexer, and an outage doesn't leave empty pages behind.
 - **Pages per URL.** Proposal and delegate pages are rendered on their first visit (behind the `loading.tsx` shell) and cached from then on. Server reads skip the indexer's CDN, since Next caches them itself.
-- **After a transaction.** After a vote, queue, execute or delegation, the browser waits up to 30 seconds for the indexer to reach the transaction's block (`src/lib/wait-for-indexer.ts`), then calls a server action (`src/lib/actions.ts`) that refreshes the page with `updateTag`. A vote shows on the page as soon as it confirms, taken from the governor's `VoteCast` log in the receipt (`src/lib/own-vote.ts`).
+- **After a transaction.** After a vote, queue, execute or delegation, the browser waits up to 30 seconds for the indexer to reach the transaction's block (`src/lib/wait-for-indexer.ts`). It then calls a server action (`src/lib/actions.ts`) that reads the receipt from ZKsync and expires the cache tags of the proposal and delegates its logs name, and reloads the page. A vote shows on the page as soon as it confirms, taken from the governor's `VoteCast` log in the receipt (`src/lib/own-vote.ts`). It stays counted until the page has data read after the indexer reached the vote's block.
 - **Wallets** use [wagmi](https://wagmi.sh) and [RainbowKit](https://rainbowkit.com). Transactions only ever cost gas: no write sends ETH.
 - **Markdown for agents.** Every data page has a markdown version, built in `src/lib/markdown.ts`:
 
@@ -23,7 +23,7 @@ It's a [Next.js](https://nextjs.org) 16 app (App Router, Turbopack, [Cache Compo
   | `/delegates.md?page=<n>&q=<search>` | Delegates by voting power, 50 per page |
   | `/delegates/<address>.md` | One delegate and their votes |
 
-  `src/proxy.ts` also serves them at `/proposal/<id>`, `/delegates` and `/delegates/<address>`, and every proposal at `/`, when the `Accept` header prefers `text/markdown` to `text/html`, as Claude Code's does. These responses send `Vary: Accept` and `X-Robots-Tag: noindex`; Vercel's CDN keys its cache on `Accept`, so each variant is cached separately. HTML pages link to their markdown with `<link rel="alternate" type="text/markdown">`. The proxy also 404s malformed proposal ids and delegate addresses before the page starts streaming.
+  `src/proxy.ts` also serves them at `/proposal/<id>`, `/delegates` and `/delegates/<address>`, and every proposal at `/`, when the `Accept` header names `text/markdown` with a quality at least as high as HTML's, as Claude Code's does (wildcards alone get HTML). These responses send `Vary: Accept` and `X-Robots-Tag: noindex`; Vercel's CDN keys its cache on `Accept`, so each variant is cached separately. HTML pages link to their markdown with `<link rel="alternate" type="text/markdown">`. The proxy also 404s malformed proposal ids and delegate addresses before the page starts streaming.
 - **Search engines** get `/sitemap.xml` (every proposal), `/robots.txt`, and per-proposal titles, descriptions and link previews.
 
 ## Environment variables
