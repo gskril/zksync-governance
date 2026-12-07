@@ -57,6 +57,9 @@ export async function generateMetadata(props: Props) {
   return {
     title: `${proposal.title} - ZKsync Governance`,
     description: proposal.description,
+    alternates: {
+      types: { 'text/markdown': `/proposal/${proposal.id}.md` },
+    },
   }
 }
 

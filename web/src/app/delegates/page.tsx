@@ -18,9 +18,24 @@ import { DELEGATES_PER_PAGE, getDelegates } from '@/lib/indexer'
 
 import { DelegatesClient } from './client'
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   title: 'ZKsync Delegates',
   description: 'View the delegates of the ZKsync Governance System.',
+}
+
+export async function generateMetadata({
+  searchParams,
+}: Props): Promise<Metadata> {
+  // The same page and search, as markdown
+  const { page, q } = await searchParams
+  const query = new URLSearchParams()
+  if (page) query.set('page', page)
+  if (q) query.set('q', q)
+  const search = query.size ? `?${query}` : ''
+  return {
+    ...metadata,
+    alternates: { types: { 'text/markdown': `/delegates.md${search}` } },
+  }
 }
 
 type Props = {
