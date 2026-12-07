@@ -8,23 +8,22 @@ It's a [Next.js](https://nextjs.org) 16 app (App Router, Turbopack, [Cache Compo
 
 - **Data** comes from the indexer on the server, through `src/lib/indexer.ts`. Every read is typed, times out after 3 seconds, and is cached with `'use cache'`. Each returns the data, `null` for a 404, or `undefined` if the indexer couldn't be reached.
 - **Caching.** Lifetimes are in `src/lib/cache.ts`:
-  - Pending and active proposals, and the list while one is, aren't cached. Voters see their votes as soon as the indexer has them.
-  - Finished proposals (executed, canceled, defeated, expired) can't change, so they're cached for a day.
-  - Everything else is refreshed every 60 seconds and never served more than 5 minutes old.
+  - Pending and active proposals aren't cached, so voters see their votes as soon as the indexer has them.
+  - Finished proposals (executed, canceled, or defeated more than an hour ago) can't change, so they're cached for a day.
+  - Everything else, including the proposal list, is refreshed every 60 seconds and never served more than 5 minutes old.
   - A failed indexer read is retried after 10 seconds, so the build never depends on the indexer, and an outage doesn't leave empty pages behind.
-- **Pages per URL.** Proposal and delegate pages are rendered on their first visit (behind the `loading.tsx` shell) and cached from then on.
-- **After a transaction.** After a vote, queue, execute or delegation, a server action (`src/lib/actions.ts`) waits up to 30 seconds for the indexer to reach the transaction's block, then refreshes the page with `updateTag`. A vote shows on the page as soon as it confirms, before the indexer has it (`src/components/ProposalVotes.tsx`).
+- **Pages per URL.** Proposal and delegate pages are rendered on their first visit (behind the `loading.tsx` shell) and cached from then on. Server reads skip the indexer's CDN, since Next caches them itself.
+- **After a transaction.** After a vote, queue, execute or delegation, the browser waits up to 30 seconds for the indexer to reach the transaction's block (`src/lib/wait-for-indexer.ts`), then calls a server action (`src/lib/actions.ts`) that refreshes the page with `updateTag`. A vote shows on the page as soon as it confirms, taken from the governor's `VoteCast` log in the receipt (`src/lib/own-vote.ts`).
 - **Wallets** use [wagmi](https://wagmi.sh) and [RainbowKit](https://rainbowkit.com). Transactions only ever cost gas: no write sends ETH.
 - **Markdown for agents.** Every data page has a markdown version, built in `src/lib/markdown.ts`:
 
   | URL | Contents |
   | --- | --- |
-  | `/llms.txt` | Every proposal |
-  | `/proposal/<id>.md` | One proposal: details, actions, votes and description |
-  | `/delegates.md?page=<n>` | Delegates by voting power, 50 per page |
+  | `/proposal/<id>.md` | One proposal: details, actions, votes of at least 5,000 ZK, and description |
+  | `/delegates.md?page=<n>&q=<search>` | Delegates by voting power, 50 per page |
   | `/delegates/<address>.md` | One delegate and their votes |
 
-  `src/proxy.ts` also serves them at `/`, `/proposal/<id>`, `/delegates` and `/delegates/<address>` when the `Accept` header prefers `text/markdown` to `text/html`, as Claude Code's does. These responses send `Vary: Accept`; Vercel's CDN caches each variant separately. HTML pages link to their markdown with `<link rel="alternate" type="text/markdown">`.
+  `src/proxy.ts` also serves them at `/proposal/<id>`, `/delegates` and `/delegates/<address>`, and every proposal at `/`, when the `Accept` header prefers `text/markdown` to `text/html`, as Claude Code's does. These responses send `Vary: Accept` and `X-Robots-Tag: noindex`; Vercel's CDN keys its cache on `Accept`, so each variant is cached separately. HTML pages link to their markdown with `<link rel="alternate" type="text/markdown">`. The proxy also 404s malformed proposal ids and delegate addresses before the page starts streaming.
 - **Search engines** get `/sitemap.xml` (every proposal), `/robots.txt`, and per-proposal titles, descriptions and link previews.
 
 ## Environment variables
@@ -73,6 +72,4 @@ CI also checks formatting (`bunx prettier --check "**/*.{ts,tsx}"` from the root
 
 1. Import the repository and set the **root directory** to `web`. Vercel detects Next.js; the build command is `next build`.
 2. Set the environment variables above, including `NEXT_PUBLIC_BASE_URL` for Production (e.g. `https://alt.vote.zknation.io`).
-3. Server actions wait up to 30 seconds for the indexer after a transaction. Keep the functions' max duration above that (Vercel's default is).
-
 There's nothing to purge on deploy: every deploy starts with a fresh cache.
