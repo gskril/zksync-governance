@@ -40,11 +40,23 @@ export const config = {
     // (The config must be literal, so this repeats.)
     {
       source: '/',
-      has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+      has: [
+        {
+          type: 'header',
+          key: 'accept',
+          value: '.*[tT][eE][xX][tT]/[mM][aA][rR][kK][dD][oO][wW][nN].*',
+        },
+      ],
     },
     {
       source: '/delegates',
-      has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+      has: [
+        {
+          type: 'header',
+          key: 'accept',
+          value: '.*[tT][eE][xX][tT]/[mM][aA][rR][kK][dD][oO][wW][nN].*',
+        },
+      ],
     },
     '/delegates.md',
     // Always, for the 404 check (and `.md`)
@@ -61,40 +73,26 @@ export function markdownPath(page: string): string | undefined {
 }
 
 /**
- * Whether an `Accept` header prefers `text/markdown` to `text/html`. Each
- * type's quality comes from its most specific matching range (`text/markdown`
- * over `text/*` over `*\/*`). On a tie, markdown wins only if it's named
- * explicitly before HTML, so `*\/*` alone gets HTML.
+ * Whether an `Accept` header asks for markdown: it names `text/markdown`
+ * (in any case) with a quality at least as high as HTML's, which comes from
+ * its most specific range (`text/html`, else `text/*`, else `*\/*`).
+ * Wildcards alone never choose markdown. The matcher's `has` condition above
+ * checks the first half.
  */
 export function prefersMarkdown(accept: string | null) {
   if (!accept) return false
-  const ranges = accept.split(',').map((part, index) => {
+  const ranges = new Map<string, number>()
+  for (const part of accept.split(',')) {
     const [range, ...params] = part.split(';').map((s) => s.trim())
     const q = params.find((p) => /^q=/i.test(p))
     const quality = q ? Number(q.slice(2)) : 1
-    return {
-      range: range.toLowerCase(),
-      q: Number.isFinite(quality) ? quality : 0,
-      index,
-    }
-  })
-
-  const match = (type: string) => {
-    const [main] = type.split('/')
-    const candidates = [type, `${main}/*`, '*/*']
-    for (const [specificity, range] of candidates.entries()) {
-      const found = ranges.find((r) => r.range === range)
-      if (found) return { ...found, exact: specificity === 0 }
-    }
-    return { q: 0, index: Infinity, exact: false }
+    const key = range.toLowerCase()
+    if (!ranges.has(key))
+      ranges.set(key, Number.isFinite(quality) ? quality : 0)
   }
 
-  const markdown = match('text/markdown')
-  const html = match('text/html')
-  if (markdown.q !== html.q) return markdown.q > html.q
-  return (
-    markdown.q > 0 &&
-    markdown.exact &&
-    (!html.exact || markdown.index < html.index)
-  )
+  const markdown = ranges.get('text/markdown') ?? 0
+  const html =
+    ranges.get('text/html') ?? ranges.get('text/*') ?? ranges.get('*/*') ?? 0
+  return markdown > 0 && markdown >= html
 }
