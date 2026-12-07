@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 
 // Shown when a page fails to render, usually because the indexer is down.
 // Errors aren't cached, so the next request tries again.
-export default function Error({ reset }: { reset: () => void }) {
+export default function ErrorPage({ reset }: { reset: () => void }) {
   return (
     <div className="container relative">
       <div className="flex flex-col items-center justify-center py-20 text-center">

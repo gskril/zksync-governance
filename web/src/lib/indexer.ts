@@ -35,7 +35,7 @@ function isFinal(p: { status: Status; endTimestamp: string }) {
   if (p.status === 'defeated') {
     return Number(p.endTimestamp) < Date.now() / 1000 - 3600
   }
-  return ['executed', 'canceled', 'expired'].includes(p.status)
+  return p.status === 'executed' || p.status === 'canceled'
 }
 
 export const tags = {
