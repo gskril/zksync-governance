@@ -67,16 +67,37 @@ describe('ownVoteFromReceipt', () => {
 describe('withOwnVote', () => {
   const vote = ownVoteFromReceipt([voteCastLog(GOVERNOR, BigInt(7))], proposal)!
 
-  test('counts the vote while the page has the totals from before it', () => {
-    const shown = withOwnVote(proposal, vote)
+  test('counts the vote until the indexer has it', () => {
+    const shown = withOwnVote(proposal, { vote })
     expect(shown.forVotes).toBe('1100')
     expect(shown.votes[0].voter).toBe(VOTER)
     expect(shown.didntVote).toEqual([])
   })
 
-  test('stops once the totals change, even if the vote isn’t listed', () => {
-    // The indexer only lists votes of at least 5,000 ZK
-    const indexed = { ...proposal, forVotes: '1100' }
-    expect(withOwnVote(indexed, vote)).toBe(indexed)
+  test('still counts it when someone else’s vote changes the totals', () => {
+    const othersVoted = { ...proposal, againstVotes: '500' }
+    expect(withOwnVote(othersVoted, { vote }).forVotes).toBe('1100')
+  })
+
+  test('keeps counting it over the data shown when the indexer caught up', () => {
+    // The page hasn't reloaded yet
+    expect(
+      withOwnVote(proposal, { vote, indexedAfter: proposal }).forVotes
+    ).toBe('1100')
+  })
+
+  test('stops once data from after the indexer caught up arrives', () => {
+    // Even if the vote isn't listed: the indexer only lists votes of at least
+    // 5,000 ZK, and the totals already include it
+    const reloaded = { ...proposal, forVotes: '1100' }
+    expect(withOwnVote(reloaded, { vote, indexedAfter: proposal })).toBe(
+      reloaded
+    )
+  })
+
+  test('keeps counting it if the indexer never caught up', () => {
+    // Reloaded data from before the indexer had the vote can't include it
+    const reloaded = { ...proposal }
+    expect(withOwnVote(reloaded, { vote }).forVotes).toBe('1100')
   })
 })

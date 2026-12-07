@@ -2,6 +2,7 @@
 
 import { EnhancedProposal } from 'indexer/types'
 import { CircleAlert } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { ZkTokenGovernor as GovernorContract, ZkToken } from 'shared/contracts'
 import {
@@ -15,7 +16,7 @@ import {
 } from 'wagmi'
 import { zksync } from 'wagmi/chains'
 
-import { useShowOwnVote } from '@/components/ProposalVotes'
+import { useOwnVote } from '@/components/ProposalVotes'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -33,7 +34,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { revalidateProposal } from '@/lib/actions'
 import { ownVoteFromReceipt } from '@/lib/own-vote'
 import { bigintToFormattedString } from '@/lib/utils'
-import { waitForIndexer } from '@/lib/wait-for-indexer'
+import { refreshAfter } from '@/lib/wait-for-indexer'
 
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
 
@@ -46,7 +47,8 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   })
   const currentChainId = useChainId()
   const { switchChain } = useSwitchChain()
-  const showOwnVote = useShowOwnVote()
+  const ownVote = useOwnVote()
+  const router = useRouter()
 
   const multicall = useReadContracts({
     contracts: [
@@ -77,12 +79,15 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
 
     // Count the vote on the page now, as the governor recorded it
     const vote = ownVoteFromReceipt(receipt.data.logs, proposal)
-    if (vote) showOwnVote(vote)
+    if (vote) ownVote.show(vote)
 
-    // Then load the page again once the indexer has it. If that times out,
-    // the vote above stays until the page's totals change.
-    waitForIndexer(receipt.data.blockNumber).then(() =>
-      revalidateProposal(proposal.id)
+    // Then load the page again. If the indexer didn't catch up in time, the
+    // reloaded data can't have the vote, so it stays counted.
+    refreshAfter(
+      receipt.data,
+      revalidateProposal,
+      router.refresh,
+      ownVote.indexed
     )
   }, [receipt.data])
 

@@ -2,6 +2,7 @@
 
 import { GetDelegateResponse } from 'indexer/types'
 import { ArrowDown, Check } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ZkToken } from 'shared/contracts'
 import {
@@ -24,7 +25,7 @@ import {
 } from '@/components/ui/dialog'
 import { revalidateDelegates } from '@/lib/actions'
 import { bigintToFormattedString, cn } from '@/lib/utils'
-import { waitForIndexer } from '@/lib/wait-for-indexer'
+import { refreshAfter } from '@/lib/wait-for-indexer'
 
 import { Button } from './ui/button'
 import { Card } from './ui/card'
@@ -48,6 +49,7 @@ export function DelegateButton({ delegate }: DelegateButtonProps) {
   })
 
   const tx = useWriteContract()
+  const router = useRouter()
   const receipt = useWaitForTransactionReceipt({
     hash: tx.data,
     chainId: zksync.id,
@@ -56,7 +58,7 @@ export function DelegateButton({ delegate }: DelegateButtonProps) {
   // Show the new voting power once the indexer has the delegation
   useEffect(() => {
     if (receipt.data?.status !== 'success') return
-    waitForIndexer(receipt.data.blockNumber).then(() => revalidateDelegates())
+    refreshAfter(receipt.data, revalidateDelegates, router.refresh)
   }, [receipt.data])
 
   const rightChain = currentChainId === zksync.id

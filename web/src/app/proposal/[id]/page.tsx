@@ -64,7 +64,7 @@ export default async function Proposal(props: Props) {
   const proposal = await loadProposal(props)
 
   return (
-    <OwnVoteProvider>
+    <OwnVoteProvider proposal={proposal}>
       <div className="container">
         <Nav />
 
@@ -139,7 +139,7 @@ export default async function Proposal(props: Props) {
 
         {/* Mobile votes */}
         <Card className="lg:hidden">
-          <VotingCardHeader proposal={proposal} />
+          <VotingCardHeader />
         </Card>
 
         <a
@@ -312,7 +312,7 @@ export default async function Proposal(props: Props) {
             </Tabs>
           </Card>
 
-          <VotesCard proposal={proposal} />
+          <VotesCard />
         </div>
 
         <Footer />

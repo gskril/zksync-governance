@@ -4,14 +4,14 @@
 // transaction confirms (`lib/own-vote.ts`). The indexer can take a few seconds
 // to see it.
 import type { EnhancedProposalWithVotes } from 'indexer/types'
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useRef, useState } from 'react'
 
 import { ProposalVote } from '@/components/ProposalVote'
 import { VoteBar } from '@/components/VoteBar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Typography } from '@/components/ui/typography'
-import { type OwnVote, withOwnVote } from '@/lib/own-vote'
+import { type OwnVote, type OwnVoteState, withOwnVote } from '@/lib/own-vote'
 import {
   bigintToFormattedString,
   getQuorumProgress,
@@ -20,38 +20,53 @@ import {
 
 type Proposal = EnhancedProposalWithVotes
 
-const OwnVoteContext = createContext<{
-  vote?: OwnVote
-  setVote: (vote: OwnVote) => void
-}>({ setVote: () => {} })
+type OwnVoteContextValue = {
+  /** The proposal, with the own vote counted until the page has it */
+  proposal: Proposal
+  /** Shows a confirmed vote right away */
+  show: (vote: OwnVote) => void
+  /** The indexer has reached the vote's block: the next data includes it */
+  indexed: () => void
+}
 
-export function OwnVoteProvider({ children }: React.PropsWithChildren) {
-  const [vote, setVote] = useState<OwnVote>()
+const OwnVoteContext = createContext<OwnVoteContextValue | null>(null)
+
+export function OwnVoteProvider({
+  proposal,
+  children,
+}: React.PropsWithChildren<{ proposal: Proposal }>) {
+  const [state, setState] = useState<OwnVoteState>()
+  // The data the page shows now, for `indexed()`
+  const current = useRef(proposal)
+  current.current = proposal
+
+  const value: OwnVoteContextValue = {
+    proposal: withOwnVote(proposal, state),
+    show: (vote) => setState({ vote }),
+    indexed: () =>
+      setState((s) => s && { ...s, indexedAfter: current.current }),
+  }
   return (
-    <OwnVoteContext.Provider value={{ vote, setVote }}>
-      {children}
-    </OwnVoteContext.Provider>
+    <OwnVoteContext.Provider value={value}>{children}</OwnVoteContext.Provider>
   )
 }
 
-/** Shows a confirmed vote right away */
-export function useShowOwnVote() {
-  return useContext(OwnVoteContext).setVote
+/** For components inside `OwnVoteProvider` */
+export function useOwnVote() {
+  const context = useContext(OwnVoteContext)
+  if (!context) throw new Error('useOwnVote needs an OwnVoteProvider')
+  return context
 }
 
-function useProposal(proposal: Proposal) {
-  return withOwnVote(proposal, useContext(OwnVoteContext).vote)
-}
-
-export function VotesCard(props: { proposal: Proposal }) {
-  const proposal = useProposal(props.proposal)
+export function VotesCard() {
+  const { proposal } = useOwnVote()
 
   return (
     <Card
       className="sticky top-6 overflow-y-scroll rounded-xl shadow-custom-card lg:h-[calc(100svh-3rem)]"
       id="votes"
     >
-      <VotingCardHeader proposal={proposal} />
+      <VotingCardHeader />
 
       <hr />
 
@@ -101,8 +116,8 @@ export function VotesCard(props: { proposal: Proposal }) {
   )
 }
 
-export function VotingCardHeader(props: { proposal: Proposal }) {
-  const proposal = useProposal(props.proposal)
+export function VotingCardHeader() {
+  const { proposal } = useOwnVote()
 
   return (
     <CardHeader className="space-y-2">

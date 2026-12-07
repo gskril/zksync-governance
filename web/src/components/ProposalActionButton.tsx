@@ -1,6 +1,7 @@
 'use client'
 
 import { EnhancedProposal } from 'indexer/types'
+import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { ZkTokenGovernor as GovernorContract } from 'shared/contracts'
 import {
@@ -14,7 +15,7 @@ import { zksync } from 'wagmi/chains'
 
 import { revalidateProposal } from '@/lib/actions'
 import { cn } from '@/lib/utils'
-import { waitForIndexer } from '@/lib/wait-for-indexer'
+import { refreshAfter } from '@/lib/wait-for-indexer'
 
 import { Button, buttonVariants } from './ui/button'
 
@@ -26,6 +27,7 @@ interface Props {
 export function ProposalActionButton({ proposal, action }: Props) {
   const { address, chainId } = useAccount()
   const tx = useWriteContract()
+  const router = useRouter()
   const receipt = useWaitForTransactionReceipt({
     hash: tx.data,
     chainId: zksync.id,
@@ -55,9 +57,7 @@ export function ProposalActionButton({ proposal, action }: Props) {
   // Show the proposal's new status
   useEffect(() => {
     if (receipt.data?.status !== 'success') return
-    waitForIndexer(receipt.data.blockNumber).then(() =>
-      revalidateProposal(proposal.id)
-    )
+    refreshAfter(receipt.data, revalidateProposal, router.refresh)
   }, [receipt.data])
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {

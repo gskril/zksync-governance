@@ -42,6 +42,7 @@ export const tags = {
   proposals: 'proposals',
   delegates: 'delegates',
   proposal: (id: string) => `proposal:${id}`,
+  delegate: (address: string) => `delegate:${address.toLowerCase()}`,
 }
 
 async function fetchIndexer<T>(path: string): Promise<T | null | undefined> {
@@ -107,7 +108,7 @@ export async function getDelegates(page: number, q?: string) {
 
 export async function getDelegate(address: Address) {
   'use cache'
-  cacheTag(tags.delegates)
+  cacheTag(tags.delegate(address))
   if (!isAddress(address)) {
     cacheLife('max')
     return null
