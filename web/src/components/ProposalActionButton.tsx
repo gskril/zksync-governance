@@ -27,7 +27,7 @@ export function ProposalActionButton({ proposal, action }: Props) {
     hash: tx.data,
     chainId: zksync.id,
   })
-  const { switchChainAsync } = useSwitchChain()
+  const switchChain = useSwitchChain()
 
   const data = {
     address: proposal.governor,
@@ -51,11 +51,14 @@ export function ProposalActionButton({ proposal, action }: Props) {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (tx.isPending || switchChain.isPending) return
     if (chainId !== zksync.id) {
       try {
-        await switchChainAsync({ chainId: zksync.id })
+        await switchChain.switchChainAsync({ chainId: zksync.id })
       } catch {
-        return // The user rejected the switch
+        // Rejected, or the wallet can't switch (e.g. a Safe on another network).
+        // The error is shown below the button.
+        return
       }
     }
     tx.writeContract(data)
@@ -84,10 +87,15 @@ export function ProposalActionButton({ proposal, action }: Props) {
         type="submit"
         variant="primary"
         className="w-full font-bold capitalize"
-        isLoading={tx.isPending || receipt.isLoading}
+        isLoading={tx.isPending || receipt.isLoading || switchChain.isPending}
       >
         {action}
       </Button>
+      {switchChain.error && (
+        <p className="mt-2 text-sm text-red-600">
+          Switch your wallet to ZKsync to {action} this proposal.
+        </p>
+      )}
     </form>
   )
 }
