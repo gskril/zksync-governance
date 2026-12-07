@@ -37,7 +37,10 @@ import { Alert, AlertDescription, AlertTitle } from './ui/alert'
 export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   const { address } = useAccount()
   const tx = useWriteContract()
-  const receipt = useWaitForTransactionReceipt({ hash: tx.data })
+  const receipt = useWaitForTransactionReceipt({
+    hash: tx.data,
+    chainId: zksync.id,
+  })
   const currentChainId = useChainId()
   const { switchChain } = useSwitchChain()
 

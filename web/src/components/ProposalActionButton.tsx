@@ -5,9 +5,11 @@ import { ZkTokenGovernor as GovernorContract } from 'shared/contracts'
 import {
   useAccount,
   useSimulateContract,
+  useSwitchChain,
   useWaitForTransactionReceipt,
   useWriteContract,
 } from 'wagmi'
+import { zksync } from 'wagmi/chains'
 
 import { cn } from '@/lib/utils'
 
@@ -19,9 +21,13 @@ interface Props {
 }
 
 export function ProposalActionButton({ proposal, action }: Props) {
-  const { address } = useAccount()
+  const { address, chainId } = useAccount()
   const tx = useWriteContract()
-  const receipt = useWaitForTransactionReceipt({ hash: tx.data })
+  const receipt = useWaitForTransactionReceipt({
+    hash: tx.data,
+    chainId: zksync.id,
+  })
+  const { switchChainAsync } = useSwitchChain()
 
   const data = {
     address: proposal.governor,
@@ -33,6 +39,9 @@ export function ProposalActionButton({ proposal, action }: Props) {
       proposal.calldatas, // calldatas
       proposal.descriptionHash, // descriptionHash
     ],
+    // The governors live on ZKsync. Without this, a wallet on another network
+    // would send the transaction to the same address on that network.
+    chainId: zksync.id,
   } as const
 
   const simulate = useSimulateContract({
@@ -40,8 +49,15 @@ export function ProposalActionButton({ proposal, action }: Props) {
     query: { enabled: !!address },
   })
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (chainId !== zksync.id) {
+      try {
+        await switchChainAsync({ chainId: zksync.id })
+      } catch {
+        return // The user rejected the switch
+      }
+    }
     tx.writeContract(data)
   }
 

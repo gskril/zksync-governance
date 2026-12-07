@@ -46,7 +46,10 @@ export function DelegateButton({ delegate }: DelegateButtonProps) {
   })
 
   const tx = useWriteContract()
-  const receipt = useWaitForTransactionReceipt({ hash: tx.data })
+  const receipt = useWaitForTransactionReceipt({
+    hash: tx.data,
+    chainId: zksync.id,
+  })
 
   const rightChain = currentChainId === zksync.id
   const hasTokens = tokenBalance !== undefined && tokenBalance > BigInt(0)
