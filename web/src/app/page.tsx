@@ -2,17 +2,14 @@ import Image from 'next/image'
 import { Suspense } from 'react'
 
 import { Footer } from '@/components/Footer'
+import { IndexerUnavailable } from '@/components/IndexerUnavailable'
 import { Nav } from '@/components/Nav'
-import { getProposals } from '@/hooks/useProposals'
+import { Skeleton } from '@/components/ui/skeleton'
+import { getProposals } from '@/lib/indexer'
 
 import { ProposalsClient } from './client'
 
-// Serve from cache but revalidate every 60 seconds (ISR)
-export const revalidate = 60
-
-export default async function Home() {
-  const proposals = await getProposals().catch(() => [])
-
+export default function Home() {
   return (
     <div className="container relative">
       <Nav />
@@ -46,11 +43,19 @@ export default async function Home() {
         </div>
       </div>
 
-      <Suspense fallback={null}>
-        <ProposalsClient proposals={proposals} />
+      {/* Streams per request while a proposal is pending or active, since
+          those aren't cached */}
+      <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
+        <ProposalList />
       </Suspense>
 
       <Footer />
     </div>
   )
+}
+
+async function ProposalList() {
+  const proposals = await getProposals()
+  if (!proposals) return <IndexerUnavailable what="proposals" />
+  return <ProposalsClient proposals={proposals} />
 }

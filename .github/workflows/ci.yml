@@ -41,6 +41,10 @@ jobs:
         run: bun run typecheck
         working-directory: web
 
+      - name: Test the web app
+        run: bun run test
+        working-directory: web
+
       # The indexer URL is unreachable on purpose: the build must not depend on it.
       - name: Build the web app
         run: bun run build

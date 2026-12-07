@@ -1,22 +1,18 @@
-import { EnhancedProposalSummary } from 'indexer/types'
+import type { Status } from 'indexer/types'
 
 import { cn } from '@/lib/utils'
 
 import { Badge, BadgeProps } from './ui/badge'
 
 type Props = {
-  proposal: EnhancedProposalSummary
+  proposal: { status: Status }
 } & React.HTMLAttributes<HTMLDivElement>
 
 export function ProposalStatus({ proposal, className }: Props) {
   let variant: BadgeProps['variant'] = 'primary'
 
-  const successBadge: EnhancedProposalSummary['status'][] = [
-    'succeeded',
-    'queued',
-    'executed',
-  ]
-  const failedBadge: EnhancedProposalSummary['status'][] = ['defeated']
+  const successBadge: Status[] = ['succeeded', 'queued', 'executed']
+  const failedBadge: Status[] = ['defeated']
 
   if (successBadge.includes(proposal.status)) {
     variant = 'success'

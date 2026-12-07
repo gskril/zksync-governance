@@ -33,7 +33,7 @@ export function MintersTable({ minters }: { minters: Minter[] }) {
           {minters.length === 0 && (
             <TableRow>
               <TableCell colSpan={5} className="text-center">
-                Error loading capped minters
+                No capped minters yet
               </TableCell>
             </TableRow>
           )}

@@ -20,10 +20,10 @@ export function formatTimestamp(
   }
 ) {
   const date = new Date(Number(timestamp) * 1000)
-  const isCurrentYear = date.getFullYear() === new Date().getFullYear()
 
+  // Not "unless it's this year": pages are cached, so they can't use the clock
   const base = date.toLocaleDateString('en-US', {
-    year: options?.includeYear && !isCurrentYear ? 'numeric' : undefined,
+    year: options?.includeYear ? 'numeric' : undefined,
     month: 'short',
     day: 'numeric',
   })

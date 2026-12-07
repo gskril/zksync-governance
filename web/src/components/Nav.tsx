@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { Suspense } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -14,8 +15,20 @@ const links = [
 ]
 
 export function Nav() {
-  // Get the current path
-  const pathname = usePathname()
+  // The path is only known per request in the loading shells of
+  // `/proposal/[id]` and `/delegates/[address]`, so it streams in
+  return (
+    <Suspense fallback={<NavLinks />}>
+      <ActiveNavLinks />
+    </Suspense>
+  )
+}
+
+function ActiveNavLinks() {
+  return <NavLinks pathname={usePathname()} />
+}
+
+function NavLinks({ pathname }: { pathname?: string }) {
   const isActive = (href: string) => pathname === href
 
   return (
