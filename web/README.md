@@ -23,7 +23,7 @@ It's a [Next.js](https://nextjs.org) 16 app (App Router, Turbopack, [Cache Compo
   | `/delegates.md?page=<n>&q=<search>` | Delegates by voting power, 50 per page |
   | `/delegates/<address>.md` | One delegate and their votes |
 
-  `src/proxy.ts` also serves them at `/proposal/<id>`, `/delegates` and `/delegates/<address>`, and every proposal at `/`, when the `Accept` header names `text/markdown` with a quality at least as high as HTML's, as Claude Code's does (wildcards alone get HTML). These responses send `Vary: Accept` and `X-Robots-Tag: noindex`; Vercel's CDN keys its cache on `Accept`, so each variant is cached separately. HTML pages link to their markdown with `<link rel="alternate" type="text/markdown">`. The proxy also 404s malformed proposal ids and delegate addresses before the page starts streaming.
+  `src/proxy.ts` also serves them at `/proposal/<id>`, `/delegates` and `/delegates/<address>`, and every proposal at `/`, when the `Accept` header names `text/markdown` with a quality at least as high as HTML's, as Claude Code's does (wildcards alone get HTML). These responses send `Vary: Accept` and `X-Robots-Tag: noindex`; Vercel's CDN keys its cache on `Accept`, so each variant is cached separately. HTML pages link to their markdown with `<link rel="alternate" type="text/markdown">`, and with the same `Link` HTTP header (`next.config.ts`) for clients that don't parse the HTML. The proxy also 404s malformed proposal ids and delegate addresses before the page starts streaming.
 - **Search engines** get `/sitemap.xml` (every proposal), `/robots.txt`, and per-proposal titles, descriptions and link previews.
 
 ## Environment variables
