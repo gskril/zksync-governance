@@ -5,9 +5,11 @@ import { ZkTokenGovernor as GovernorContract } from 'shared/contracts'
 import {
   useAccount,
   useSimulateContract,
+  useSwitchChain,
   useWaitForTransactionReceipt,
   useWriteContract,
 } from 'wagmi'
+import { zksync } from 'wagmi/chains'
 
 import { cn } from '@/lib/utils'
 
@@ -19,9 +21,13 @@ interface Props {
 }
 
 export function ProposalActionButton({ proposal, action }: Props) {
-  const { address } = useAccount()
+  const { address, chainId } = useAccount()
   const tx = useWriteContract()
-  const receipt = useWaitForTransactionReceipt({ hash: tx.data })
+  const receipt = useWaitForTransactionReceipt({
+    hash: tx.data,
+    chainId: zksync.id,
+  })
+  const switchChain = useSwitchChain()
 
   const data = {
     address: proposal.governor,
@@ -33,6 +39,9 @@ export function ProposalActionButton({ proposal, action }: Props) {
       proposal.calldatas, // calldatas
       proposal.descriptionHash, // descriptionHash
     ],
+    // The governors live on ZKsync. Without this, a wallet on another network
+    // would send the transaction to the same address on that network.
+    chainId: zksync.id,
   } as const
 
   const simulate = useSimulateContract({
@@ -40,8 +49,18 @@ export function ProposalActionButton({ proposal, action }: Props) {
     query: { enabled: !!address },
   })
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (tx.isPending || switchChain.isPending) return
+    if (chainId !== zksync.id) {
+      try {
+        await switchChain.switchChainAsync({ chainId: zksync.id })
+      } catch {
+        // Rejected, or the wallet can't switch (e.g. a Safe on another network).
+        // The error is shown below the button.
+        return
+      }
+    }
     tx.writeContract(data)
   }
 
@@ -68,10 +87,15 @@ export function ProposalActionButton({ proposal, action }: Props) {
         type="submit"
         variant="primary"
         className="w-full font-bold capitalize"
-        isLoading={tx.isPending || receipt.isLoading}
+        isLoading={tx.isPending || receipt.isLoading || switchChain.isPending}
       >
         {action}
       </Button>
+      {switchChain.error && (
+        <p className="mt-2 text-sm text-red-600">
+          Switch your wallet to ZKsync to {action} this proposal.
+        </p>
+      )}
     </form>
   )
 }
