@@ -2,16 +2,14 @@ import Image from 'next/image'
 import { Suspense } from 'react'
 
 import { Footer } from '@/components/Footer'
+import { IndexerUnavailable } from '@/components/IndexerUnavailable'
 import { Nav } from '@/components/Nav'
-import { getProposals } from '@/hooks/useProposals'
+import { getProposals } from '@/lib/indexer'
 
 import { ProposalsClient } from './client'
 
-// Serve from cache but revalidate every 60 seconds (ISR)
-export const revalidate = 60
-
 export default async function Home() {
-  const proposals = await getProposals().catch(() => [])
+  const proposals = await getProposals()
 
   return (
     <div className="container relative">
@@ -46,9 +44,13 @@ export default async function Home() {
         </div>
       </div>
 
-      <Suspense fallback={null}>
-        <ProposalsClient proposals={proposals} />
-      </Suspense>
+      {proposals ? (
+        <Suspense fallback={null}>
+          <ProposalsClient proposals={proposals} />
+        </Suspense>
+      ) : (
+        <IndexerUnavailable what="proposals" />
+      )}
 
       <Footer />
     </div>

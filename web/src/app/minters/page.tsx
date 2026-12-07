@@ -2,11 +2,10 @@ import { Metadata } from 'next'
 import Image from 'next/image'
 
 import { Footer } from '@/components/Footer'
+import { IndexerUnavailable } from '@/components/IndexerUnavailable'
 import { MintersTable } from '@/components/MintersTable'
 import { Nav } from '@/components/Nav'
-import { getMinters } from '@/hooks/useMinters'
-
-export const revalidate = 60
+import { getMinters } from '@/lib/indexer'
 
 export const metadata: Metadata = {
   title: 'Capped Minters',
@@ -15,10 +14,7 @@ export const metadata: Metadata = {
 }
 
 export default async function MintersPage() {
-  const minters = await getMinters().catch((error) => {
-    console.error(error)
-    return []
-  })
+  const minters = await getMinters()
 
   return (
     <div className="container relative">
@@ -49,7 +45,11 @@ export default async function MintersPage() {
         </div>
       </div>
 
-      <MintersTable minters={minters} />
+      {minters ? (
+        <MintersTable minters={minters} />
+      ) : (
+        <IndexerUnavailable what="capped minters" />
+      )}
 
       <Footer />
     </div>

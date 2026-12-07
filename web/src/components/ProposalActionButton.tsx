@@ -1,6 +1,7 @@
 'use client'
 
 import { EnhancedProposal } from 'indexer/types'
+import { useEffect } from 'react'
 import { ZkTokenGovernor as GovernorContract } from 'shared/contracts'
 import {
   useAccount,
@@ -11,6 +12,7 @@ import {
 } from 'wagmi'
 import { zksync } from 'wagmi/chains'
 
+import { refreshProposal } from '@/lib/actions'
 import { cn } from '@/lib/utils'
 
 import { Button, buttonVariants } from './ui/button'
@@ -48,6 +50,13 @@ export function ProposalActionButton({ proposal, action }: Props) {
     ...data,
     query: { enabled: !!address },
   })
+
+  // Show the proposal's new status
+  useEffect(() => {
+    if (receipt.isSuccess) {
+      refreshProposal(proposal.id, receipt.data.blockNumber.toString())
+    }
+  }, [receipt.isSuccess])
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()

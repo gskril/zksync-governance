@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Typography } from '@/components/ui/typography'
-import { getProposal } from '@/hooks/useProposal'
+import { getProposal } from '@/lib/indexer'
 import {
   bigintToFormattedString,
   formatTimestamp,
@@ -36,19 +36,27 @@ import {
   parseVotes,
 } from '@/lib/utils'
 
-export const revalidate = 60
-
-export async function generateMetadata({
-  params,
-}: {
+type Props = {
   params: Promise<{ id: string }>
-}) {
+}
+
+/** 404s for unknown ids. Throws if the indexer is down, so nothing's cached. */
+async function loadProposal({ params }: Props) {
   const { id } = await params
   const proposal = await getProposal(id)
+  if (proposal === null) notFound()
+  if (!proposal) throw new Error(`Couldn't load proposal ${id}`)
+  return proposal
+}
 
-  if (!proposal) {
-    return notFound()
-  }
+// Pages are rendered and cached on their first visit. Next needs at least one
+// path to prerender at build, and this one doesn't need the indexer.
+export function generateStaticParams() {
+  return [{ id: 'none' }]
+}
+
+export async function generateMetadata(props: Props) {
+  const proposal = await loadProposal(props)
 
   return {
     title: `${proposal.title} - ZKsync Governance`,
@@ -56,17 +64,8 @@ export async function generateMetadata({
   }
 }
 
-export default async function Proposal({
-  params,
-}: {
-  params: Promise<{ id: string }>
-}) {
-  const { id } = await params
-  const proposal = await getProposal(id)
-
-  if (!proposal) {
-    return notFound()
-  }
+export default async function Proposal(props: Props) {
+  const proposal = await loadProposal(props)
 
   return (
     <div className="container">
@@ -77,8 +76,9 @@ export default async function Proposal({
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <ProposalStatus proposal={proposal} />
             <Typography className="text-sm text-zinc-500">
-              {/* Show "ends" or "ended" depending on the time */}
-              {Number(proposal.endTimestamp) > Date.now() / 1000
+              {/* The status is as of the indexer response, not the clock,
+                  so the page can be cached */}
+              {proposal.status === 'active' || proposal.status === 'pending'
                 ? 'Ends'
                 : 'Ended'}{' '}
               {formatTimestamp(proposal.endTimestamp, { includeTime: true })}

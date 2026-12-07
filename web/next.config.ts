@@ -1,10 +1,22 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  webpack: (config) => {
-    config.resolve.fallback = { fs: false, net: false, tls: false }
-    config.externals.push('pino-pretty', 'lokijs', 'encoding')
-    return config
+  cacheComponents: true,
+  partialPrefetching: true,
+  // Lifetimes for indexer data (`src/lib/indexer.ts`). `expire` bounds how
+  // stale a page can get: Next's default allows a year, so a page nobody had
+  // visited for days once showed days-old vote totals to its next visitor.
+  cacheLife: {
+    /** Votes and statuses that can still change */
+    live: { stale: 30, revalidate: 60, expire: 300 },
+    /** A finished proposal, whose votes and status can't change */
+    final: { stale: 300, revalidate: 86_400, expire: 172_800 },
+    /**
+     * The indexer failed: try again in the background after 10 seconds. An
+     * `expire` under 5 minutes would stop pages from prerendering at build
+     * while the indexer is down.
+     */
+    retry: { stale: 30, revalidate: 10, expire: 300 },
   },
 }
 

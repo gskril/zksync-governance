@@ -29,7 +29,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
-import revalidateProposal from '@/lib/actions'
+import { refreshProposal } from '@/lib/actions'
 import { bigintToFormattedString } from '@/lib/utils'
 
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
@@ -70,7 +70,7 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   useEffect(() => {
     if (receipt.isSuccess) {
       multicall.refetch()
-      revalidateProposal(proposal.id)
+      refreshProposal(proposal.id, receipt.data.blockNumber.toString())
     }
   }, [receipt.isSuccess])
 
