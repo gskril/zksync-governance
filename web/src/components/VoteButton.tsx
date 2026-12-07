@@ -2,7 +2,7 @@
 
 import { EnhancedProposal } from 'indexer/types'
 import { CircleAlert } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { ZkTokenGovernor as GovernorContract, ZkToken } from 'shared/contracts'
 import {
   useAccount,
@@ -15,6 +15,7 @@ import {
 } from 'wagmi'
 import { zksync } from 'wagmi/chains'
 
+import { useShowOwnVote } from '@/components/ProposalVotes'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -43,6 +44,11 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   })
   const currentChainId = useChainId()
   const { switchChain } = useSwitchChain()
+  const showOwnVote = useShowOwnVote()
+  const [submitted, setSubmitted] = useState<{
+    support: number
+    reason: string
+  }>()
 
   const multicall = useReadContracts({
     contracts: [
@@ -68,10 +74,21 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   const votingPower = multicall.data?.[1].result
 
   useEffect(() => {
-    if (receipt.isSuccess) {
-      multicall.refetch()
-      refreshProposal(proposal.id, receipt.data.blockNumber.toString())
+    if (!receipt.isSuccess) return
+    multicall.refetch()
+
+    // Count the vote on the page now, rather than when the indexer has it
+    if (address && submitted && votingPower !== undefined) {
+      showOwnVote({
+        voter: address.toLowerCase() as typeof address,
+        support: submitted.support,
+        weight: votingPower.toString(),
+        reason: submitted.reason,
+        transaction: receipt.data.transactionHash,
+        timestamp: String(Math.floor(Date.now() / 1000)),
+      })
     }
+    refreshProposal(proposal.id, receipt.data.blockNumber.toString())
   }, [receipt.isSuccess])
 
   // Early return if proposal.id is not available
@@ -84,6 +101,7 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
     const formData = new FormData(e.target as HTMLFormElement)
     const choice = Number(formData.get('choice') as string)
     const reason = formData.get('reason') as string
+    setSubmitted({ support: choice, reason })
 
     if (reason) {
       tx.writeContract({

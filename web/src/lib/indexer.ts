@@ -26,9 +26,12 @@ export const DELEGATES_PER_PAGE = 50
 
 /** Statuses a proposal can't leave */
 const FINAL: Status[] = ['executed', 'canceled', 'defeated', 'expired']
+/** Statuses whose votes are changing, which aren't cached at all */
+const VOTING: Status[] = ['pending', 'active']
 
 export const tags = {
   proposals: 'proposals',
+  delegates: 'delegates',
   proposal: (id: string) => `proposal:${id}`,
 }
 
@@ -49,8 +52,9 @@ export async function getProposals() {
   'use cache'
   cacheTag(tags.proposals)
   const proposals = await fetchIndexer<EnhancedProposalSummary[]>('/proposals')
-  if (proposals) cacheLife('live')
-  else cacheLife('retry')
+  if (!proposals) cacheLife('retry')
+  else if (proposals.some((p) => VOTING.includes(p.status))) cacheLife('none')
+  else cacheLife('live')
   return proposals
 }
 
@@ -69,12 +73,14 @@ export async function getProposal(id: string) {
   // It may not be indexed yet
   if (!proposal) cacheLife('retry')
   else if (FINAL.includes(proposal.status)) cacheLife('final')
+  else if (VOTING.includes(proposal.status)) cacheLife('none')
   else cacheLife('live')
   return proposal
 }
 
 export async function getDelegates(page: number, q?: string) {
   'use cache'
+  cacheTag(tags.delegates)
   const query = new URLSearchParams({
     offset: String((page - 1) * DELEGATES_PER_PAGE),
     limit: String(DELEGATES_PER_PAGE),
@@ -90,6 +96,7 @@ export async function getDelegates(page: number, q?: string) {
 
 export async function getDelegate(address: Address) {
   'use cache'
+  cacheTag(tags.delegates)
   if (!isAddress(address)) {
     cacheLife('max')
     return null

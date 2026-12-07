@@ -2,7 +2,7 @@
 
 import { GetDelegateResponse } from 'indexer/types'
 import { ArrowDown, Check } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ZkToken } from 'shared/contracts'
 import {
   useAccount,
@@ -22,6 +22,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { refreshDelegates } from '@/lib/actions'
 import { bigintToFormattedString, cn } from '@/lib/utils'
 
 import { Button } from './ui/button'
@@ -50,6 +51,13 @@ export function DelegateButton({ delegate }: DelegateButtonProps) {
     hash: tx.data,
     chainId: zksync.id,
   })
+
+  // Show the new voting power once the indexer has the delegation
+  useEffect(() => {
+    if (receipt.isSuccess) {
+      refreshDelegates(receipt.data.blockNumber.toString())
+    }
+  }, [receipt.isSuccess])
 
   const rightChain = currentChainId === zksync.id
   const hasTokens = tokenBalance !== undefined && tokenBalance > BigInt(0)
