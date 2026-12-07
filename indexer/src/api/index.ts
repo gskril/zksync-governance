@@ -18,8 +18,11 @@ import { getDelegate, getDelegates, proposalSummaryColumns } from './handlers'
  * the service). Browsers always revalidate: the web app keeps its own cache.
  */
 export const CACHE = {
-  /** New votes show up within ~10 s. Stale data beats an error while the indexer restarts. */
-  data: 'public, max-age=0, s-maxage=10, stale-while-revalidate=60, stale-if-error=600',
+  /**
+   * New votes show up within ~10 s. Stale data beats an error while the indexer restarts. No
+   * `stale-while-revalidate`: browsers honor it too, and would show pre-vote totals for a minute.
+   */
+  data: 'public, max-age=0, s-maxage=10, stale-if-error=600',
   /** A bad request, or something that doesn't exist yet but might be created soon */
   missing: 'public, max-age=0, s-maxage=10',
   /** Health checks, the syncing 503 and errors must always reach the origin */
