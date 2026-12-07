@@ -1,4 +1,8 @@
-const vercelUrl = process.env.NEXT_PUBLIC_VERCEL_URL
+// On Vercel: the production domain in production, else the deployment's URL
+const vercelUrl =
+  process.env.NEXT_PUBLIC_VERCEL_ENV === 'production'
+    ? process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
+    : process.env.NEXT_PUBLIC_VERCEL_URL
 
 export const env = {
   INDEXER_URL: process.env.NEXT_PUBLIC_INDEXER_URL!,
