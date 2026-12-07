@@ -3,6 +3,7 @@ import { ArrowDown } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { zksync } from 'viem/chains'
 
 import { CopyButton } from '@/components/CopyButton'
 import { Footer } from '@/components/Footer'
@@ -296,7 +297,7 @@ export default async function Proposal({
                       </a>
 
                       <a
-                        href={`https://calldata.swiss-knife.xyz/decoder?calldata=${proposal.calldatas[index]}&chainId=1&address=${target}`}
+                        href={`https://calldata.swiss-knife.xyz/decoder?calldata=${proposal.calldatas[index]}&chainId=${zksync.id}&address=${target}`}
                         target="_blank"
                         className={buttonVariants({
                           size: 'xs',
