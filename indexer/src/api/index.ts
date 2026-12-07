@@ -9,17 +9,70 @@ import type {
   GetDelegateResponse,
   GetDelegatesResponse,
   GetMintersResponse,
+  Status,
 } from '../types'
 import { getPropQuorumReached, getPropStatus, toJson } from '../utils'
 import { getDelegate, getDelegates, proposalSummaryColumns } from './handlers'
 
+/**
+ * Responses are the same for everyone, so Railway's CDN can serve them from the edge (enable it on
+ * the service). Browsers always revalidate: the web app keeps its own cache.
+ */
+export const CACHE = {
+  /**
+   * New votes show up within ~10 s. Stale data beats an error while the indexer restarts. No
+   * `stale-while-revalidate`: browsers honor it too, and would show pre-vote totals for a minute.
+   */
+  data: 'public, max-age=0, s-maxage=10, stale-if-error=600',
+  /** A proposal whose votes and status can't change any more */
+  final: 'public, max-age=0, s-maxage=3600, stale-if-error=86400',
+  /** A bad request, or something that doesn't exist yet but might be created soon */
+  missing: 'public, max-age=0, s-maxage=10',
+  /** Health checks, the syncing 503 and errors must always reach the origin */
+  none: 'no-store',
+} as const
+
+/** Proposals in these states can't get new votes or change status. */
+const FINAL: Status[] = ['executed', 'canceled', 'defeated']
+
+/** Proposals in these states take votes now, or will soon (`pending` turns `active` on a timer). */
+const VOTING: Status[] = ['pending', 'active']
+
+function cacheFor(status: number) {
+  if (status >= 200 && status < 300) return CACHE.data
+  if (status === 400 || status === 404) return CACHE.missing
+  return CACHE.none
+}
+
 export const app = new Hono()
 
-app.use('*', cors())
+// The web app calls the API from the browser. No cookies or auth are involved, so any origin will
+// do, and a wildcard keeps responses cacheable without `Vary: Origin`.
+app.use('*', cors({ origin: '*', allowMethods: ['GET', 'HEAD', 'OPTIONS'] }))
+
+// Every response gets a Cache-Control from its status, unless its route set one.
+app.use('*', async (c, next) => {
+  await next()
+  if (!c.res.headers.has('Cache-Control')) {
+    c.res.headers.set('Cache-Control', cacheFor(c.res.status))
+  }
+})
+
+app.onError((error, c) => {
+  console.error(error)
+  return c.json({ error: 'Internal server error' }, 500)
+})
+
+app.notFound((c) => c.json({ error: 'Not found' }, 404))
 
 // /health, /ready and /status come from the indexer.
 for (const path of ['/health', '/ready', '/status']) {
-  app.get(path, async (c) => (await indexer.fetch(c.req.raw))!)
+  app.get(path, async (c) => {
+    const res = (await indexer.fetch(c.req.raw))!
+    const headers = new Headers(res.headers)
+    headers.set('Cache-Control', CACHE.none)
+    return new Response(res.body, { status: res.status, headers })
+  })
 }
 
 // The views exist once the first build has caught up to the chain head.
@@ -58,6 +111,11 @@ app.get('/proposals', async (c) => {
       ...prop,
     })
   )
+
+  // A voter should see their vote as soon as the indexer has it, so nothing is cached while any
+  // listed proposal is taking votes.
+  const voting = body.some((prop) => VOTING.includes(prop.status))
+  if (voting) c.header('Cache-Control', CACHE.none)
 
   return c.json(body)
 })
@@ -109,6 +167,11 @@ app.get('/proposals/:proposalId', async (c) => {
     ...prop,
     votes,
   })
+
+  // See /proposals: a proposal taking votes is never cached. Others refresh every 10 s, since
+  // they can still be queued or executed. Finished ones can't change.
+  if (VOTING.includes(body.status)) c.header('Cache-Control', CACHE.none)
+  if (FINAL.includes(body.status)) c.header('Cache-Control', CACHE.final)
 
   return c.json(body)
 })
