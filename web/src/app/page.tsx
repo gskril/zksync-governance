@@ -12,7 +12,7 @@ import { ProposalsClient } from './client'
 
 export const metadata: Metadata = {
   // `/` itself, with `Accept: text/markdown` (`proxy.ts`)
-  alternates: { types: { 'text/markdown': '/md' } },
+  alternates: { types: { 'text/markdown': '/index.md' } },
 }
 
 export default function Home() {
