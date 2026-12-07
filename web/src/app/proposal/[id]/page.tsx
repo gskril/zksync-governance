@@ -1,4 +1,5 @@
 import { ArrowDown } from 'lucide-react'
+import type { Metadata, ResolvingMetadata } from 'next'
 import { notFound } from 'next/navigation'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -30,6 +31,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Typography } from '@/components/ui/typography'
 import { getProposal } from '@/lib/indexer'
+import { summarize } from '@/lib/summary'
 import { formatTimestamp, nameWithFallback } from '@/lib/utils'
 
 type Props = {
@@ -51,13 +53,33 @@ export function generateStaticParams() {
   return [{ id: 'none' }]
 }
 
-export async function generateMetadata(props: Props) {
+export async function generateMetadata(
+  props: Props,
+  parent: ResolvingMetadata
+): Promise<Metadata> {
   const proposal = await loadProposal(props)
+  // Setting `openGraph` and `twitter` replaces the parent's, so keep its image
+  const { openGraph, twitter } = await parent
+  const title = `${proposal.title} - ZKsync Governance`
+  const description = proposal.summary || summarize(proposal.description)
 
   return {
-    title: `${proposal.title} - ZKsync Governance`,
-    description: proposal.description,
+    title,
+    description,
+    openGraph: {
+      images: openGraph?.images,
+      title,
+      description,
+      type: 'article',
+    },
+    twitter: {
+      images: twitter?.images,
+      card: 'summary_large_image',
+      title,
+      description,
+    },
     alternates: {
+      canonical: `/proposal/${proposal.id}`,
       types: { 'text/markdown': `/proposal/${proposal.id}.md` },
     },
   }
