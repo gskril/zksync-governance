@@ -1,10 +1,7 @@
-import { getPropStatus } from 'indexer/utils'
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { delegateNames } from 'shared'
 import { Address } from 'viem'
-import { getPublicClient } from 'wagmi/actions'
 
 import { CopyAddressButton } from '@/components/CopyButton'
 import { DelegateButton } from '@/components/DelegateButton'
@@ -22,60 +19,53 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Typography } from '@/components/ui/typography'
-import { getDelegate } from '@/hooks/useDelegate'
 import { env } from '@/lib/env'
+import { getDelegate } from '@/lib/indexer'
+import { getName } from '@/lib/names'
 import {
   bigintToFormattedString,
   formatTimestamp,
   truncateAddress,
 } from '@/lib/utils'
-import { wagmiConfigForServer } from '@/lib/web3-server'
-
-// Serve from cache but revalidate every 60 seconds (ISR)
-export const revalidate = 60
-
-async function getDelegateName(address: Address) {
-  let name: string | null | undefined
-
-  name = delegateNames[address]
-
-  if (!name) {
-    const client = getPublicClient(wagmiConfigForServer, { chainId: 1 })
-    name = await client.getEnsName({ address })
-  }
-
-  if (!name) {
-    name = truncateAddress(address)
-  }
-
-  return name
-}
 
 type DelegatePageProps = {
   params: Promise<{ address: Address }>
 }
 
-export async function generateMetadata({
-  params,
-}: DelegatePageProps): Promise<Metadata> {
+/** 404s for unknown addresses. Throws if the indexer is down. */
+async function loadDelegate({ params }: DelegatePageProps) {
   const { address } = await params
-  const name = await getDelegateName(address)
+  const delegate = await getDelegate(address)
+  if (delegate === null) notFound()
+  if (!delegate) throw new Error(`Couldn't load delegate ${address}`)
+  return {
+    address,
+    delegate,
+    name: (await getName(address)) ?? truncateAddress(address),
+  }
+}
+
+// Pages are rendered and cached on their first visit. Next needs at least one
+// path to prerender at build, and this one doesn't need the indexer.
+export function generateStaticParams() {
+  return [{ address: 'none' }]
+}
+
+export async function generateMetadata(
+  props: DelegatePageProps
+): Promise<Metadata> {
+  const { address, name } = await loadDelegate(props)
 
   return {
     title: `${name} - ZKsync Delegate`,
     description: `View the voting history of ${name} as a delegate of the ZKsync Governance System.`,
+    alternates: { types: { 'text/markdown': `/delegates/${address}.md` } },
   }
 }
 
-export default async function Delegate({ params }: DelegatePageProps) {
-  const { address } = await params
-  const delegate = await getDelegate(address)
-  const name = await getDelegateName(address)
-  const isEnsName = name?.includes('.')
-
-  if (!delegate) {
-    return notFound()
-  }
+export default async function Delegate(props: DelegatePageProps) {
+  const { address, delegate, name } = await loadDelegate(props)
+  const isEnsName = name.includes('.')
 
   return (
     <div className="container">
@@ -171,14 +161,7 @@ export default async function Delegate({ params }: DelegatePageProps) {
                   </TableCell>
 
                   <TableCell className="hidden md:table-cell">
-                    <ProposalStatus
-                      proposal={
-                        {
-                          ...proposal,
-                          status: getPropStatus(proposal as any),
-                        } as any
-                      }
-                    />
+                    <ProposalStatus proposal={proposal} />
                   </TableCell>
 
                   <TableCell className="hidden text-right lg:table-cell">

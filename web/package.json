@@ -3,9 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --webpack",
-    "build": "next build --webpack",
-    "start": "next start"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "bun test"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",
@@ -21,7 +23,7 @@
     "clsx": "^2.1.1",
     "indexer": "workspace:*",
     "lucide-react": "^0.552.0",
-    "next": "^16.4.6",
+    "next": "^16.5.0",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "react-intersection-observer": "^10.0.0",

@@ -13,6 +13,8 @@ Indexes the three ZKsync governor contracts, the ZK token's delegation events an
 
 Data endpoints return 503 until the first sync reaches the chain head.
 
+The web app calls the API from the browser too, so every response allows any origin (CORS). Data responses are cached by Railway's CDN for 10 seconds (`s-maxage=10`), and served stale for up to 10 minutes if the indexer errors. A proposal that's pending or active is never cached, so a voter sees their vote as soon as it's indexed. Executed and canceled proposals, and defeated ones whose vote ended over an hour ago, are cached for an hour. 400s and 404s are cached for 10 seconds. Health checks, the 503 and errors are never cached.
+
 ## Layout
 
 - `src/schema.ts`: tables. The response types in `src/types.ts` derive from it.
@@ -41,6 +43,7 @@ Open [http://localhost:42069/proposals](http://localhost:42069/proposals).
 
 - Start command: `cd indexer && bun src/index.ts` (run directly so SIGTERM reaches the process and it hands over its tables cleanly)
 - Healthcheck path: `/ready`, for zero-downtime deploys. A new deploy builds its own tables while the previous one keeps serving, and takes over once it has caught up.
+- CDN: turn on caching for the service (Settings → Edge, or `railway cdn enable`). The API sends its own `Cache-Control` headers.
 - `DATABASE_URL`: Postgres. Tables and views go in the `indexer` schema.
 - `ZKSYNC_RPC_URL`, `ZKSYNC_RPC_URL_FALLBACK`, `ZKSYNC_WS_URL`, `ETH_RPC_URL`: see `.env.example`. The public zkSync RPC is always the last fallback.
 

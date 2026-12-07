@@ -1,0 +1,103 @@
+/// <reference types="bun-types" />
+import { describe, expect, test } from 'bun:test'
+import type { EnhancedProposalWithVotes } from 'indexer/types'
+import { ZkTokenGovernor } from 'shared/contracts'
+import { type Log, encodeAbiParameters, encodeEventTopics } from 'viem'
+
+import { ownVoteFromReceipt, withOwnVote } from './own-vote'
+
+const GOVERNOR = '0x00000000000000000000000000000000000000aa'
+const VOTER = '0x00000000000000000000000000000000000000bb'
+
+const proposal = {
+  id: '7',
+  governor: GOVERNOR,
+  forVotes: '1000',
+  againstVotes: '0',
+  abstainVotes: '0',
+  startTimestamp: '1',
+  votes: [],
+  didntVote: [{ address: VOTER, votes: '100', delegate: null }],
+} as unknown as EnhancedProposalWithVotes
+
+function voteCastLog(address: string, proposalId: bigint): Log {
+  return {
+    address,
+    topics: encodeEventTopics({
+      abi: ZkTokenGovernor.abi,
+      eventName: 'VoteCast',
+      args: { voter: VOTER },
+    }),
+    data: encodeAbiParameters(
+      [
+        { type: 'uint256' },
+        { type: 'uint8' },
+        { type: 'uint256' },
+        { type: 'string' },
+      ],
+      [proposalId, 1, BigInt(100), 'because']
+    ),
+    transactionHash: `0x${'11'.repeat(32)}`,
+  } as unknown as Log
+}
+
+describe('ownVoteFromReceipt', () => {
+  test('reads the vote from the governor’s VoteCast log', () => {
+    expect(
+      ownVoteFromReceipt([voteCastLog(GOVERNOR, BigInt(7))], proposal)
+    ).toMatchObject({
+      voter: VOTER,
+      support: 1,
+      weight: '100',
+      reason: 'because',
+    })
+  })
+
+  test('ignores other governors and proposals', () => {
+    const other = '0x00000000000000000000000000000000000000cc'
+    expect(
+      ownVoteFromReceipt([voteCastLog(other, BigInt(7))], proposal)
+    ).toBeUndefined()
+    expect(
+      ownVoteFromReceipt([voteCastLog(GOVERNOR, BigInt(8))], proposal)
+    ).toBeUndefined()
+  })
+})
+
+describe('withOwnVote', () => {
+  const vote = ownVoteFromReceipt([voteCastLog(GOVERNOR, BigInt(7))], proposal)!
+
+  test('counts the vote until the indexer has it', () => {
+    const shown = withOwnVote(proposal, { vote })
+    expect(shown.forVotes).toBe('1100')
+    expect(shown.votes[0].voter).toBe(VOTER)
+    expect(shown.didntVote).toEqual([])
+  })
+
+  test('still counts it when someone else’s vote changes the totals', () => {
+    const othersVoted = { ...proposal, againstVotes: '500' }
+    expect(withOwnVote(othersVoted, { vote }).forVotes).toBe('1100')
+  })
+
+  test('keeps counting it over the data shown when the indexer caught up', () => {
+    // The page hasn't reloaded yet
+    expect(
+      withOwnVote(proposal, { vote, indexedAfter: proposal }).forVotes
+    ).toBe('1100')
+  })
+
+  test('stops once data from after the indexer caught up arrives', () => {
+    // Even if the vote isn't listed: the indexer only lists votes of at least
+    // 5,000 ZK, and the totals already include it
+    const reloaded = { ...proposal, forVotes: '1100' }
+    expect(withOwnVote(reloaded, { vote, indexedAfter: proposal })).toBe(
+      reloaded
+    )
+  })
+
+  test('keeps counting it if the indexer never caught up', () => {
+    // Reloaded data from before the indexer had the vote can't include it
+    const reloaded = { ...proposal }
+    expect(withOwnVote(reloaded, { vote }).forVotes).toBe('1100')
+  })
+})

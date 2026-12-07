@@ -39,7 +39,10 @@ export function CreateProposalClient() {
   const { isConnected, address } = useAccount()
   const { switchChainAsync } = useSwitchChain()
   const tx = useWriteContract()
-  const receipt = useWaitForTransactionReceipt({ hash: tx.data })
+  const receipt = useWaitForTransactionReceipt({
+    hash: tx.data,
+    chainId: zksync.id,
+  })
 
   const { data: threshold } = useReadContract({
     ...ZkTokenGovernor,

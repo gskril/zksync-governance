@@ -2,6 +2,7 @@
 
 import { EnhancedProposal } from 'indexer/types'
 import { CircleAlert } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { ZkTokenGovernor as GovernorContract, ZkToken } from 'shared/contracts'
 import {
@@ -15,6 +16,7 @@ import {
 } from 'wagmi'
 import { zksync } from 'wagmi/chains'
 
+import { useOwnVote } from '@/components/ProposalVotes'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -29,17 +31,24 @@ import {
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
-import revalidateProposal from '@/lib/actions'
+import { revalidateProposal } from '@/lib/actions'
+import { ownVoteFromReceipt } from '@/lib/own-vote'
 import { bigintToFormattedString } from '@/lib/utils'
+import { refreshAfter } from '@/lib/wait-for-indexer'
 
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
 
 export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   const { address } = useAccount()
   const tx = useWriteContract()
-  const receipt = useWaitForTransactionReceipt({ hash: tx.data })
+  const receipt = useWaitForTransactionReceipt({
+    hash: tx.data,
+    chainId: zksync.id,
+  })
   const currentChainId = useChainId()
   const { switchChain } = useSwitchChain()
+  const ownVote = useOwnVote()
+  const router = useRouter()
 
   const multicall = useReadContracts({
     contracts: [
@@ -65,11 +74,22 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   const votingPower = multicall.data?.[1].result
 
   useEffect(() => {
-    if (receipt.isSuccess) {
-      multicall.refetch()
-      revalidateProposal(proposal.id)
-    }
-  }, [receipt.isSuccess])
+    if (receipt.data?.status !== 'success') return
+    multicall.refetch()
+
+    // Count the vote on the page now, as the governor recorded it
+    const vote = ownVoteFromReceipt(receipt.data.logs, proposal)
+    if (vote) ownVote.show(vote)
+
+    // Then load the page again. If the indexer didn't catch up in time, the
+    // reloaded data can't have the vote, so it stays counted.
+    refreshAfter(
+      receipt.data,
+      revalidateProposal,
+      router.refresh,
+      ownVote.indexed
+    )
+  }, [receipt.data])
 
   // Early return if proposal.id is not available
   if (!proposal?.id) {
