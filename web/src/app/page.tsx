@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Image from 'next/image'
 import { Suspense } from 'react'
 
@@ -8,6 +9,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { getProposals } from '@/lib/indexer'
 
 import { ProposalsClient } from './client'
+
+export const metadata: Metadata = {
+  // `/` itself, with `Accept: text/markdown` (`proxy.ts`)
+  alternates: { types: { 'text/markdown': '/md' } },
+}
 
 export default function Home() {
   return (

@@ -1,10 +1,7 @@
 import { Metadata } from 'next'
-import { cacheLife } from 'next/cache'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { delegateNames } from 'shared'
 import { Address } from 'viem'
-import { getPublicClient } from 'wagmi/actions'
 
 import { CopyAddressButton } from '@/components/CopyButton'
 import { DelegateButton } from '@/components/DelegateButton'
@@ -24,32 +21,12 @@ import {
 import { Typography } from '@/components/ui/typography'
 import { env } from '@/lib/env'
 import { getDelegate } from '@/lib/indexer'
+import { getName } from '@/lib/names'
 import {
   bigintToFormattedString,
   formatTimestamp,
   truncateAddress,
 } from '@/lib/utils'
-import { wagmiConfigForServer } from '@/lib/web3-server'
-
-async function getDelegateName(address: Address) {
-  'use cache'
-  const known = delegateNames[address]
-  if (known) {
-    cacheLife('max')
-    return known
-  }
-
-  try {
-    const client = getPublicClient(wagmiConfigForServer, { chainId: 1 })
-    const name = await client.getEnsName({ address })
-    cacheLife('hours')
-    return name ?? truncateAddress(address)
-  } catch (error) {
-    console.error(`ENS lookup for ${address} failed`, error)
-    cacheLife('retry')
-    return truncateAddress(address)
-  }
-}
 
 type DelegatePageProps = {
   params: Promise<{ address: Address }>
@@ -61,7 +38,11 @@ async function loadDelegate({ params }: DelegatePageProps) {
   const delegate = await getDelegate(address)
   if (delegate === null) notFound()
   if (!delegate) throw new Error(`Couldn't load delegate ${address}`)
-  return { address, delegate, name: await getDelegateName(address) }
+  return {
+    address,
+    delegate,
+    name: (await getName(address)) ?? truncateAddress(address),
+  }
 }
 
 // Pages are rendered and cached on their first visit. Next needs at least one
@@ -73,11 +54,12 @@ export function generateStaticParams() {
 export async function generateMetadata(
   props: DelegatePageProps
 ): Promise<Metadata> {
-  const { name } = await loadDelegate(props)
+  const { address, name } = await loadDelegate(props)
 
   return {
     title: `${name} - ZKsync Delegate`,
     description: `View the voting history of ${name} as a delegate of the ZKsync Governance System.`,
+    alternates: { types: { 'text/markdown': `/delegates/${address}.md` } },
   }
 }
 

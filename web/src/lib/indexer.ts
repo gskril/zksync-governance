@@ -1,6 +1,6 @@
 // The indexer API, read on the server. Each function is cached with
 // `use cache`, so pages are prerendered with its data and refreshed in the
-// background (lifetimes are in `next.config.ts`).
+// background (lifetimes are in `cache.ts`).
 //
 // Each returns the data, `null` if the indexer doesn't have it (a 404), or
 // `undefined` if the indexer couldn't be reached. Failures are only cached
@@ -12,31 +12,17 @@ import type {
   GetDelegateResponse,
   GetDelegatesResponse,
   GetMintersResponse,
-  Status,
 } from 'indexer/types'
 import { getPropStatus } from 'indexer/utils'
 import { cacheLife, cacheTag } from 'next/cache'
 import { type Address, isAddress } from 'viem'
 
+import { CACHE_LIFE, proposalProfile, proposalsProfile } from './cache'
 import { env } from './env'
 
 const TIMEOUT_MS = 3000
 
 export const DELEGATES_PER_PAGE = 50
-
-/** Statuses whose votes are changing, which aren't cached at all */
-const VOTING: Status[] = ['pending', 'active']
-
-/**
- * Whether a proposal's votes and status can't change. `defeated` only counts
- * an hour after voting ends: until then, late votes may still be indexing.
- */
-function isFinal(p: { status: Status; endTimestamp: string }) {
-  if (p.status === 'defeated') {
-    return Number(p.endTimestamp) < Date.now() / 1000 - 3600
-  }
-  return p.status === 'executed' || p.status === 'canceled'
-}
 
 export const tags = {
   proposals: 'proposals',
@@ -64,9 +50,7 @@ export async function getProposals() {
   'use cache'
   cacheTag(tags.proposals)
   const proposals = await fetchIndexer<EnhancedProposalSummary[]>('/proposals')
-  // Even while a proposal is voting: a proposal's own page is never stale
-  if (proposals) cacheLife('live')
-  else cacheLife('retry')
+  cacheLife(CACHE_LIFE[proposalsProfile(proposals)])
   return proposals
 }
 
@@ -75,18 +59,15 @@ export async function getProposal(id: string) {
   cacheTag(tags.proposal(id))
   // Proposal ids are uint256s
   if (!/^\d{1,78}$/.test(id)) {
-    cacheLife('max')
+    cacheLife(CACHE_LIFE.static)
     return null
   }
 
   const proposal = await fetchIndexer<EnhancedProposalWithVotes>(
     `/proposals/${id}`
   )
-  // It may not be indexed yet
-  if (!proposal) cacheLife('retry')
-  else if (isFinal(proposal)) cacheLife('final')
-  else if (VOTING.includes(proposal.status)) cacheLife('none')
-  else cacheLife('live')
+  // A 404 retries too: it may not be indexed yet
+  cacheLife(CACHE_LIFE[proposalProfile(proposal)])
   return proposal
 }
 
@@ -101,24 +82,25 @@ export async function getDelegates(page: number, q?: string) {
   const delegates = await fetchIndexer<GetDelegatesResponse>(
     `/delegates?${query}`
   )
-  if (delegates) cacheLife('live')
-  else cacheLife('retry')
+  cacheLife(delegates ? CACHE_LIFE.live : CACHE_LIFE.retry)
   return delegates
 }
+
+/** A delegate, with the status of each proposal they voted on */
+export type Delegate = NonNullable<Awaited<ReturnType<typeof getDelegate>>>
 
 export async function getDelegate(address: Address) {
   'use cache'
   cacheTag(tags.delegate(address))
   if (!isAddress(address)) {
-    cacheLife('max')
+    cacheLife(CACHE_LIFE.static)
     return null
   }
 
   const delegate = await fetchIndexer<GetDelegateResponse>(
     `/delegates/${address}`
   )
-  if (delegate) cacheLife('live')
-  else cacheLife('retry')
+  cacheLife(delegate ? CACHE_LIFE.live : CACHE_LIFE.retry)
   if (!delegate) return delegate
 
   // Statuses depend on the time, so they're computed in the cached scope
@@ -134,7 +116,6 @@ export async function getDelegate(address: Address) {
 export async function getMinters() {
   'use cache'
   const minters = await fetchIndexer<GetMintersResponse>('/minters')
-  if (minters) cacheLife('live')
-  else cacheLife('retry')
+  cacheLife(minters ? CACHE_LIFE.live : CACHE_LIFE.retry)
   return minters
 }
