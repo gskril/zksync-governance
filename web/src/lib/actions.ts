@@ -2,41 +2,23 @@
 
 import { updateTag } from 'next/cache'
 
-import { getIndexedBlock, tags } from './indexer'
+import { tags } from './indexer'
 
-const POLL_MS = 1000
-const MAX_WAIT_MS = 30_000
-
-/**
- * Waits up to 30 seconds for the indexer to reach a transaction's block, so a
- * refresh after it includes the transaction.
- */
-async function waitForIndexer(blockNumber: string) {
-  const deadline = Date.now() + MAX_WAIT_MS
-  while (Date.now() < deadline) {
-    const indexed = await getIndexedBlock()
-    if (indexed !== undefined && indexed >= BigInt(blockNumber)) return
-    await new Promise((resolve) => setTimeout(resolve, POLL_MS))
-  }
-}
-
-const isBlockNumber = (value: string) => /^\d{1,20}$/.test(value)
+// Called after a transaction, once the browser has seen the indexer reach its
+// block (`wait-for-indexer.ts`). They only expire cache tags, so calling them
+// without a transaction costs one indexer read each.
 
 /**
- * Refreshes a proposal and the list after a vote, queue or execute
- * transaction. `updateTag` makes Next re-render the current page in the
- * action's response, and the next visitor's request wait for fresh data.
+ * Refreshes a proposal and the list. `updateTag` makes Next re-render the
+ * current page in the action's response.
  */
-export async function refreshProposal(id: string, blockNumber: string) {
-  if (!/^\d{1,78}$/.test(id) || !isBlockNumber(blockNumber)) return
-  await waitForIndexer(blockNumber)
+export async function revalidateProposal(id: string) {
+  if (!/^\d{1,78}$/.test(id)) return
   updateTag(tags.proposal(id))
   updateTag(tags.proposals)
 }
 
 /** Refreshes delegates' voting power after a delegation */
-export async function refreshDelegates(blockNumber: string) {
-  if (!isBlockNumber(blockNumber)) return
-  await waitForIndexer(blockNumber)
+export async function revalidateDelegates() {
   updateTag(tags.delegates)
 }

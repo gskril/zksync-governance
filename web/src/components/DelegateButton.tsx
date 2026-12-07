@@ -22,8 +22,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { refreshDelegates } from '@/lib/actions'
+import { revalidateDelegates } from '@/lib/actions'
 import { bigintToFormattedString, cn } from '@/lib/utils'
+import { waitForIndexer } from '@/lib/wait-for-indexer'
 
 import { Button } from './ui/button'
 import { Card } from './ui/card'
@@ -54,10 +55,9 @@ export function DelegateButton({ delegate }: DelegateButtonProps) {
 
   // Show the new voting power once the indexer has the delegation
   useEffect(() => {
-    if (receipt.isSuccess) {
-      refreshDelegates(receipt.data.blockNumber.toString())
-    }
-  }, [receipt.isSuccess])
+    if (receipt.data?.status !== 'success') return
+    waitForIndexer(receipt.data.blockNumber).then(() => revalidateDelegates())
+  }, [receipt.data])
 
   const rightChain = currentChainId === zksync.id
   const hasTokens = tokenBalance !== undefined && tokenBalance > BigInt(0)

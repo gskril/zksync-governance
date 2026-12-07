@@ -24,10 +24,19 @@ const TIMEOUT_MS = 3000
 
 export const DELEGATES_PER_PAGE = 50
 
-/** Statuses a proposal can't leave */
-const FINAL: Status[] = ['executed', 'canceled', 'defeated', 'expired']
 /** Statuses whose votes are changing, which aren't cached at all */
 const VOTING: Status[] = ['pending', 'active']
+
+/**
+ * Whether a proposal's votes and status can't change. `defeated` only counts
+ * an hour after voting ends: until then, late votes may still be indexing.
+ */
+function isFinal(p: { status: Status; endTimestamp: string }) {
+  if (p.status === 'defeated') {
+    return Number(p.endTimestamp) < Date.now() / 1000 - 3600
+  }
+  return ['executed', 'canceled', 'expired'].includes(p.status)
+}
 
 export const tags = {
   proposals: 'proposals',
@@ -36,10 +45,12 @@ export const tags = {
 }
 
 async function fetchIndexer<T>(path: string): Promise<T | null | undefined> {
+  // Skip the indexer's CDN: Next caches these itself, and a CDN copy would
+  // add its own staleness, e.g. right after a transaction
+  const url = new URL(path, env.INDEXER_URL)
+  url.searchParams.set('_', String(Date.now()))
   try {
-    const res = await fetch(new URL(path, env.INDEXER_URL), {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
+    const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) })
     if (res.status === 404) return null
     if (res.ok) return (await res.json()) as T
     console.error(`Indexer responded ${res.status} to ${path}`)
@@ -52,9 +63,9 @@ export async function getProposals() {
   'use cache'
   cacheTag(tags.proposals)
   const proposals = await fetchIndexer<EnhancedProposalSummary[]>('/proposals')
-  if (!proposals) cacheLife('retry')
-  else if (proposals.some((p) => VOTING.includes(p.status))) cacheLife('none')
-  else cacheLife('live')
+  // Even while a proposal is voting: a proposal's own page is never stale
+  if (proposals) cacheLife('live')
+  else cacheLife('retry')
   return proposals
 }
 
@@ -72,7 +83,7 @@ export async function getProposal(id: string) {
   )
   // It may not be indexed yet
   if (!proposal) cacheLife('retry')
-  else if (FINAL.includes(proposal.status)) cacheLife('final')
+  else if (isFinal(proposal)) cacheLife('final')
   else if (VOTING.includes(proposal.status)) cacheLife('none')
   else cacheLife('live')
   return proposal
@@ -125,13 +136,4 @@ export async function getMinters() {
   if (minters) cacheLife('live')
   else cacheLife('retry')
   return minters
-}
-
-/** The last zkSync block the indexer has processed */
-export async function getIndexedBlock() {
-  const status = await fetchIndexer<{
-    chains: { zkSync?: { cursor: string } }
-  }>('/status')
-  const cursor = status?.chains.zkSync?.cursor
-  return cursor ? BigInt(cursor) : undefined
 }

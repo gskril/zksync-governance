@@ -1,8 +1,8 @@
 'use client'
 
 // The proposal's votes, with the connected wallet's vote added as soon as its
-// transaction confirms. The indexer can take a few seconds to see it, and the
-// page only refreshes once it has (`refreshProposal`).
+// transaction confirms (`lib/own-vote.ts`). The indexer can take a few seconds
+// to see it.
 import type { EnhancedProposalWithVotes } from 'indexer/types'
 import { createContext, useContext, useState } from 'react'
 
@@ -11,6 +11,7 @@ import { VoteBar } from '@/components/VoteBar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Typography } from '@/components/ui/typography'
+import { type OwnVote, withOwnVote } from '@/lib/own-vote'
 import {
   bigintToFormattedString,
   getQuorumProgress,
@@ -18,13 +19,6 @@ import {
 } from '@/lib/utils'
 
 type Proposal = EnhancedProposalWithVotes
-type Vote = Proposal['votes'][number]
-
-/** A confirmed vote, from the transaction receipt and the vote form */
-export type OwnVote = Pick<
-  Vote,
-  'voter' | 'support' | 'weight' | 'reason' | 'transaction' | 'timestamp'
->
 
 const OwnVoteContext = createContext<{
   vote?: OwnVote
@@ -43,34 +37,6 @@ export function OwnVoteProvider({ children }: React.PropsWithChildren) {
 /** Shows a confirmed vote right away */
 export function useShowOwnVote() {
   return useContext(OwnVoteContext).setVote
-}
-
-const TOTALS = ['againstVotes', 'forVotes', 'abstainVotes'] as const
-
-/** The proposal with the own vote counted, until the indexer has it */
-export function withOwnVote(proposal: Proposal, vote?: OwnVote): Proposal {
-  const voter = vote?.voter.toLowerCase()
-  if (!vote || proposal.votes.some((v) => v.voter.toLowerCase() === voter)) {
-    return proposal
-  }
-
-  const total = TOTALS[vote.support]
-  return {
-    ...proposal,
-    [total]: (BigInt(proposal[total]) + BigInt(vote.weight)).toString(),
-    votes: [
-      {
-        ...vote,
-        id: vote.transaction,
-        proposalId: proposal.id,
-        proposalStartTimestamp: proposal.startTimestamp,
-      },
-      ...proposal.votes,
-    ],
-    didntVote: proposal.didntVote.filter(
-      (account) => account.address.toLowerCase() !== voter
-    ),
-  }
 }
 
 function useProposal(proposal: Proposal) {

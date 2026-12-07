@@ -12,8 +12,9 @@ import {
 } from 'wagmi'
 import { zksync } from 'wagmi/chains'
 
-import { refreshProposal } from '@/lib/actions'
+import { revalidateProposal } from '@/lib/actions'
 import { cn } from '@/lib/utils'
+import { waitForIndexer } from '@/lib/wait-for-indexer'
 
 import { Button, buttonVariants } from './ui/button'
 
@@ -53,10 +54,11 @@ export function ProposalActionButton({ proposal, action }: Props) {
 
   // Show the proposal's new status
   useEffect(() => {
-    if (receipt.isSuccess) {
-      refreshProposal(proposal.id, receipt.data.blockNumber.toString())
-    }
-  }, [receipt.isSuccess])
+    if (receipt.data?.status !== 'success') return
+    waitForIndexer(receipt.data.blockNumber).then(() =>
+      revalidateProposal(proposal.id)
+    )
+  }, [receipt.data])
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()

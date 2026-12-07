@@ -2,7 +2,7 @@
 
 import { EnhancedProposal } from 'indexer/types'
 import { CircleAlert } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { ZkTokenGovernor as GovernorContract, ZkToken } from 'shared/contracts'
 import {
   useAccount,
@@ -30,8 +30,10 @@ import {
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
-import { refreshProposal } from '@/lib/actions'
+import { revalidateProposal } from '@/lib/actions'
+import { ownVoteFromReceipt } from '@/lib/own-vote'
 import { bigintToFormattedString } from '@/lib/utils'
+import { waitForIndexer } from '@/lib/wait-for-indexer'
 
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
 
@@ -45,10 +47,6 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   const currentChainId = useChainId()
   const { switchChain } = useSwitchChain()
   const showOwnVote = useShowOwnVote()
-  const [submitted, setSubmitted] = useState<{
-    support: number
-    reason: string
-  }>()
 
   const multicall = useReadContracts({
     contracts: [
@@ -74,22 +72,19 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   const votingPower = multicall.data?.[1].result
 
   useEffect(() => {
-    if (!receipt.isSuccess) return
+    if (receipt.data?.status !== 'success') return
     multicall.refetch()
 
-    // Count the vote on the page now, rather than when the indexer has it
-    if (address && submitted && votingPower !== undefined) {
-      showOwnVote({
-        voter: address.toLowerCase() as typeof address,
-        support: submitted.support,
-        weight: votingPower.toString(),
-        reason: submitted.reason,
-        transaction: receipt.data.transactionHash,
-        timestamp: String(Math.floor(Date.now() / 1000)),
-      })
-    }
-    refreshProposal(proposal.id, receipt.data.blockNumber.toString())
-  }, [receipt.isSuccess])
+    // Count the vote on the page now, as the governor recorded it
+    const vote = ownVoteFromReceipt(receipt.data.logs, proposal)
+    if (vote) showOwnVote(vote)
+
+    // Then load the page again once the indexer has it. If that times out,
+    // the vote above stays until the page's totals change.
+    waitForIndexer(receipt.data.blockNumber).then(() =>
+      revalidateProposal(proposal.id)
+    )
+  }, [receipt.data])
 
   // Early return if proposal.id is not available
   if (!proposal?.id) {
@@ -101,7 +96,6 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
     const formData = new FormData(e.target as HTMLFormElement)
     const choice = Number(formData.get('choice') as string)
     const reason = formData.get('reason') as string
-    setSubmitted({ support: choice, reason })
 
     if (reason) {
       tx.writeContract({
