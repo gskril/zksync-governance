@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ZkToken } from 'shared/contracts'
 import {
-  useAccount,
   useChainId,
+  useConnection,
   useReadContract,
   useSwitchChain,
   useWaitForTransactionReceipt,
@@ -37,9 +37,9 @@ type DelegateButtonProps = {
 
 export function DelegateButton({ delegate }: DelegateButtonProps) {
   const [open, setOpen] = useState(false)
-  const { address } = useAccount()
+  const { address } = useConnection()
   const currentChainId = useChainId()
-  const { switchChain } = useSwitchChain()
+  const { mutate: switchChain } = useSwitchChain()
 
   const { data: tokenBalance } = useReadContract({
     ...ZkToken,
@@ -129,7 +129,7 @@ export function DelegateButton({ delegate }: DelegateButtonProps) {
                 return
               }
 
-              tx.writeContract({
+              tx.mutate({
                 address: ZkToken.address,
                 abi: ZkToken.abi,
                 functionName: 'delegate',

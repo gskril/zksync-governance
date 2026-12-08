@@ -1,5 +1,4 @@
-import { fallback } from '@wagmi/core'
-import { createConfig, http } from 'wagmi'
+import { createConfig, fallback, http } from 'wagmi'
 import { mainnet, zksync } from 'wagmi/chains'
 
 import { env } from './env'

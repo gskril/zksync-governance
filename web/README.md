@@ -14,7 +14,7 @@ It's a [Next.js](https://nextjs.org) 16 app (App Router, Turbopack, [Cache Compo
   - A failed indexer read is retried after 10 seconds, so the build never depends on the indexer, and an outage doesn't leave empty pages behind.
 - **Pages per URL.** Proposal and delegate pages are rendered on their first visit (behind the `loading.tsx` shell) and cached from then on. Server reads skip the indexer's CDN, since Next caches them itself.
 - **After a transaction.** After a vote, queue, execute or delegation, the browser waits up to 30 seconds for the indexer to reach the transaction's block (`src/lib/wait-for-indexer.ts`). It then calls a server action (`src/lib/actions.ts`) that reads the receipt from ZKsync and expires the cache tags of the proposal and delegates its logs name, and reloads the page. A vote shows on the page as soon as it confirms, taken from the governor's `VoteCast` log in the receipt (`src/lib/own-vote.ts`). It stays counted until the page has data read after the indexer reached the vote's block.
-- **Wallets** use [wagmi](https://wagmi.sh) and [RainbowKit](https://rainbowkit.com). Transactions only ever cost gas: no write sends ETH.
+- **Wallets** use [wagmi](https://wagmi.sh) with a small connect modal of our own (`src/components/ConnectModal.tsx`): browser wallets, WalletConnect, Base Account and, inside the Safe app, Safe. Transactions only ever cost gas: no write sends ETH.
 - **Markdown for agents.** Every data page has a markdown version, built in `src/lib/markdown.ts`:
 
   | URL | Contents |

@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { ZkProtocolGovernor, ZkToken, ZkTokenGovernor } from 'shared/contracts'
 import { Address, Hex, decodeEventLog, isAddress, isHex } from 'viem'
 import {
-  useAccount,
+  useConnection,
   useReadContract,
   useSwitchChain,
   useWaitForTransactionReceipt,
@@ -36,8 +36,8 @@ type Transaction = {
 }
 
 export function CreateProposalClient() {
-  const { isConnected, address } = useAccount()
-  const { switchChainAsync } = useSwitchChain()
+  const { isConnected, address } = useConnection()
+  const { mutateAsync: switchChainAsync } = useSwitchChain()
   const tx = useWriteContract()
   const receipt = useWaitForTransactionReceipt({
     hash: tx.data,
@@ -71,7 +71,7 @@ export function CreateProposalClient() {
     const proposalMarkdown = formData.get('proposalMarkdown') as string
 
     await switchChainAsync({ chainId: zksync.id })
-    tx.writeContract({
+    tx.mutate({
       address: governorContract as Address,
       abi: ZkProtocolGovernor.abi, // All 3 governors use the same ABI
       functionName: 'propose',

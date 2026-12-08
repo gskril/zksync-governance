@@ -3,6 +3,10 @@ import type { NextConfig } from 'next'
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // wagmi's Base Account connector only loads the SDK in the browser. Its
+  // Node entry pulls in the CDP SDK, whose optional x402 imports can't be
+  // bundled, so leave it to Node on the server.
+  serverExternalPackages: ['@base-org/account'],
   // Advertise each page's markdown in a `Link` header too, for clients that
   // read headers but don't parse the HTML (`<link rel="alternate">` is in the
   // page metadata). Not on responses already negotiated to markdown.
