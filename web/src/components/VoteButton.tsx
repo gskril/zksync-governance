@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { ZkTokenGovernor as GovernorContract, ZkToken } from 'shared/contracts'
 import {
-  useAccount,
   useChainId,
+  useConnection,
   useReadContract,
   useReadContracts,
   useSwitchChain,
@@ -39,14 +39,14 @@ import { refreshAfter } from '@/lib/wait-for-indexer'
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
 
 export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
-  const { address } = useAccount()
+  const { address } = useConnection()
   const tx = useWriteContract()
   const receipt = useWaitForTransactionReceipt({
     hash: tx.data,
     chainId: zksync.id,
   })
   const currentChainId = useChainId()
-  const { switchChain } = useSwitchChain()
+  const { mutate: switchChain } = useSwitchChain()
   const ownVote = useOwnVote()
   const router = useRouter()
 
@@ -103,7 +103,7 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
     const reason = formData.get('reason') as string
 
     if (reason) {
-      tx.writeContract({
+      tx.mutate({
         address: proposal.governor,
         abi: GovernorContract.abi,
         functionName: 'castVoteWithReason',
@@ -111,7 +111,7 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
         chainId: zksync.id,
       })
     } else {
-      tx.writeContract({
+      tx.mutate({
         address: proposal.governor,
         abi: GovernorContract.abi,
         functionName: 'castVote',

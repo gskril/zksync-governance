@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { ZkTokenGovernor as GovernorContract } from 'shared/contracts'
 import {
-  useAccount,
+  useConnection,
   useSimulateContract,
   useSwitchChain,
   useWaitForTransactionReceipt,
@@ -25,7 +25,7 @@ interface Props {
 }
 
 export function ProposalActionButton({ proposal, action }: Props) {
-  const { address, chainId } = useAccount()
+  const { address, chainId } = useConnection()
   const tx = useWriteContract()
   const router = useRouter()
   const receipt = useWaitForTransactionReceipt({
@@ -65,14 +65,14 @@ export function ProposalActionButton({ proposal, action }: Props) {
     if (tx.isPending || switchChain.isPending) return
     if (chainId !== zksync.id) {
       try {
-        await switchChain.switchChainAsync({ chainId: zksync.id })
+        await switchChain.mutateAsync({ chainId: zksync.id })
       } catch {
         // Rejected, or the wallet can't switch (e.g. a Safe on another network).
         // The error is shown below the button.
         return
       }
     }
-    tx.writeContract(data)
+    tx.mutate(data)
   }
 
   if (!simulate.data) return null
