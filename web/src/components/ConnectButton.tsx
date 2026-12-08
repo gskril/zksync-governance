@@ -2,7 +2,7 @@
 
 import { Check, Copy, LogOut, Wallet } from 'lucide-react'
 import { useState } from 'react'
-import { useConnection, useDisconnect, useEnsName, useSwitchChain } from 'wagmi'
+import { useConnection, useDisconnect, useSwitchChain } from 'wagmi'
 import { zksync } from 'wagmi/chains'
 
 import { ConnectModal } from '@/components/ConnectModal'
@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useMounted } from '@/hooks/useMounted'
-import { env } from '@/lib/env'
+import { usePrimaryName } from '@/lib/ens'
 import { cn, nameWithFallback } from '@/lib/utils'
 
 export function ConnectButton() {
@@ -23,14 +23,14 @@ export function ConnectButton() {
   const isMounted = useMounted()
 
   const { address, chain } = useConnection()
-  const { data: ensName } = useEnsName({ address, chainId: 1 })
+  const { name: ensName, avatar } = usePrimaryName(address)
 
   if (address && isMounted) {
     return (
       <div className="flex items-center gap-2">
         {/* `chain` is only set for networks the app is configured for */}
         {!chain && <SwitchNetworkButton />}
-        <AccountMenu address={address} ensName={ensName} />
+        <AccountMenu address={address} ensName={ensName} avatar={avatar} />
       </div>
     )
   }
@@ -70,9 +70,11 @@ function SwitchNetworkButton() {
 function AccountMenu({
   address,
   ensName,
+  avatar,
 }: {
   address: `0x${string}`
-  ensName: string | null | undefined
+  ensName: string | undefined
+  avatar: string | undefined
 }) {
   const disconnect = useDisconnect()
   const [isCopied, setIsCopied] = useState(false)
@@ -94,11 +96,7 @@ function AccountMenu({
         )}
       >
         <img
-          src={
-            ensName
-              ? `https://ens-api.gregskril.com/avatar/${ensName}?width=64&fallback=${env.BASE_URL}/img/fallback-avatar.svg`
-              : '/img/fallback-avatar.svg'
-          }
+          src={avatar ?? '/img/fallback-avatar.svg'}
           alt={nameWithFallback(ensName, address)}
           className="size-8 rounded-full object-cover"
         />
