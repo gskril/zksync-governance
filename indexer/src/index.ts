@@ -16,4 +16,12 @@ process.on('SIGTERM', () => {
   void indexer.close().finally(() => process.exit(0))
 })
 
-await indexer.start()
+// Exit non-zero on a fatal error (no usable RPC at boot, every RPC down for `rpcOutageMs`, a reorg
+// deeper than finality, a lost lease) so Railway restarts the process. A 503 from /health alone
+// doesn't trigger a restart at runtime. `done` also covers errors after start() resolves.
+const die = (e: Error) => {
+  console.error(`indexer failed: ${e.message}`)
+  process.exit(1)
+}
+indexer.done.catch(die)
+await indexer.start().catch(die)
