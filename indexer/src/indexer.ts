@@ -4,6 +4,9 @@ import {
   ZkCappedMinterV2Factory,
   ZkGovOpsGovernor,
   ZkProtocolGovernor,
+  ZkProtocolUpgradeCouncilGovernor,
+  ZkProtocolUpgradeVetoGovernor,
+  ZkSupermajorityGovernor,
   ZkToken,
   ZkTokenGovernor,
 } from 'shared/contracts'
@@ -39,7 +42,7 @@ export const indexer = createIndexer({
   // Postgres schema for the tables and views.
   databaseSchema: 'indexer',
   // Bump when helpers imported by handlers (utils.ts, ABIs) change in a way that affects indexed data.
-  version: '1',
+  version: '2',
   // Rows kept in memory between handlers (accounts are re-read often).
   maxCacheRows: 50_000,
   schema,
@@ -51,8 +54,22 @@ export const indexer = createIndexer({
         ZkTokenGovernor.address,
         ZkProtocolGovernor.address,
         ZkGovOpsGovernor.address,
+        ZkSupermajorityGovernor.address,
       ],
-      startBlock: back ?? ZkProtocolGovernor.startBlock, // earliest deployment of the 3 governors
+      startBlock: back ?? ZkProtocolGovernor.startBlock, // earliest deployment of these governors
+    },
+    // Optimistic governance for protocol upgrades (`OptimisticGovernor.ts`)
+    CouncilGovernor: {
+      chain: 'zkSync',
+      abi: ZkProtocolUpgradeCouncilGovernor.abi,
+      address: ZkProtocolUpgradeCouncilGovernor.address,
+      startBlock: back ?? ZkProtocolUpgradeCouncilGovernor.startBlock,
+    },
+    VetoGovernor: {
+      chain: 'zkSync',
+      abi: ZkProtocolUpgradeVetoGovernor.abi,
+      address: ZkProtocolUpgradeVetoGovernor.address,
+      startBlock: back ?? ZkProtocolUpgradeVetoGovernor.startBlock,
     },
     Token: {
       chain: 'zkSync',

@@ -33,6 +33,28 @@ export const schema = {
     startTimestamp: t.bigint().notNull(),
     endTimestamp: t.bigint().notNull(),
     description: t.text().notNull(),
+    /**
+     * A protocol upgrade under optimistic governance (ZIP-21): proposed on the Council Governor, which
+     * votes on it first. The vote and timestamp columns above are the council's. Once it passes and is
+     * queued, delegates can veto it on the Veto Governor, under the same id (the `veto…` columns).
+     */
+    optimistic: t.bool().notNull(),
+    /** When delegates can start vetoing. Set once the council forwards the proposal. */
+    vetoStartTimestamp: t.bigint(),
+    /** When the veto period ends. Moves later once if veto votes reach `vetoExtensionThreshold`. */
+    vetoEndTimestamp: t.bigint(),
+    vetoExtended: t.bool(),
+    vetoVotes: t.bigint(),
+    /** Veto votes that defeat the proposal */
+    vetoThreshold: t.bigint(),
+    /** Veto votes that extend the veto period */
+    vetoExtensionThreshold: t.bigint(),
+    /** Seconds after the veto period during which a veto can be overridden */
+    vetoOverrideDuration: t.bigint(),
+    guardianVetoedAtTimestamp: t.bigint(),
+    vetoOverriddenAtTimestamp: t.bigint(),
+    /** A Supermajority Governor proposal's target: the vetoed proposal it would restore */
+    overridesProposalId: t.bigint(),
   }),
   proposalCanceledEvent: table({
     id: t.text().primaryKey(),
@@ -81,6 +103,8 @@ export const schema = {
       id: t.text().primaryKey(),
       timestamp: t.bigint().notNull(),
       transaction: t.hex().notNull(),
+      /** The governor voted on: a ZIP's council and veto votes share its proposal id */
+      governor: t.hex().notNull(),
       voter: t.hex().notNull(),
       proposalId: t.bigint().notNull(),
       proposalStartTimestamp: t.bigint().notNull(),

@@ -1,4 +1,5 @@
 import { delegateNames } from 'shared'
+import { ZkProtocolUpgradeCouncilGovernor } from 'shared/contracts'
 import { type Address, createPublicClient, http, isAddress } from 'viem'
 import { mainnet } from 'viem/chains'
 
@@ -46,9 +47,12 @@ async function resolveQuery(q: string): Promise<Address | undefined> {
 export async function getDelegates({ limit, offset, q }: GetDelegatesParams) {
   const now = BigInt(Math.floor(Date.now() / 1000))
 
+  // Delegates vote on every proposal but optimistic ones (ZIPs), which pass unless they veto them, so
+  // not vetoing one isn't a missed vote
   const latest5Proposals = await indexer.db
     .selectFrom('proposal')
     .select('id')
+    .where('optimistic', '=', false)
     .where('startTimestamp', '<=', now)
     .orderBy('createdAtBlock', 'desc')
     .limit(5)
@@ -112,10 +116,12 @@ export async function getDelegate(address: Address) {
     return null
   }
 
+  // Votes and vetoes, but not council votes: a council seat isn't a delegate's voting power
   const votes = await indexer.db
     .selectFrom('voteCastEvent')
     .selectAll()
     .where('voter', '=', delegate.address)
+    .where('governor', '!=', lower(ZkProtocolUpgradeCouncilGovernor.address))
     .orderBy('proposalStartTimestamp', 'desc')
     .execute()
 

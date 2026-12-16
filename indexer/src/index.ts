@@ -1,5 +1,6 @@
 import './CappedMinter'
 import './Governor'
+import './OptimisticGovernor'
 import './Token'
 import { app } from './api'
 import { indexer } from './indexer'

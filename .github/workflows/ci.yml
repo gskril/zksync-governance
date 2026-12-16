@@ -37,6 +37,10 @@ jobs:
         run: bun run typecheck
         working-directory: indexer
 
+      - name: Test the indexer
+        run: bun run test
+        working-directory: indexer
+
       - name: Typecheck the web app
         run: bun run typecheck
         working-directory: web
