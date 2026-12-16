@@ -1,7 +1,11 @@
 'use server'
 
 import { updateTag } from 'next/cache'
-import { ZkToken, ZkTokenGovernor } from 'shared/contracts'
+import {
+  ZkProtocolUpgradeVetoGovernor,
+  ZkToken,
+  ZkTokenGovernor,
+} from 'shared/contracts'
 import { type Hash, isAddressEqual, isHash, parseEventLogs } from 'viem'
 import { zksync } from 'viem/chains'
 import { getPublicClient } from 'wagmi/actions'
@@ -25,13 +29,14 @@ export async function revalidateProposal(hash: string) {
   if (!receipt) return
 
   const events = parseEventLogs({
-    // The three governors share these events
+    // The governors share these events
     abi: ZkTokenGovernor.abi,
     eventName: ['VoteCast', 'ProposalQueued', 'ProposalExecuted'],
     logs: receipt.logs,
   }).filter((log) =>
-    [...GOVERNORS.keys()].some((governor) =>
-      isAddressEqual(governor, log.address)
+    // A ZIP's veto votes and queueing are on the Veto Governor, under its id
+    [...GOVERNORS.keys(), ZkProtocolUpgradeVetoGovernor.address].some(
+      (governor) => isAddressEqual(governor, log.address)
     )
   )
   for (const event of events) {

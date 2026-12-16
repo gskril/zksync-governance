@@ -175,11 +175,14 @@ export default async function Delegate(props: DelegatePageProps) {
                       }
                       className="uppercase"
                     >
-                      {support === 0
-                        ? 'Against'
-                        : support === 2
-                          ? 'Abstain'
-                          : 'For'}
+                      {/* A delegate's vote on a ZIP is a veto */}
+                      {proposal.optimistic
+                        ? 'Veto'
+                        : support === 0
+                          ? 'Against'
+                          : support === 2
+                            ? 'Abstain'
+                            : 'For'}
                     </Badge>
                   </TableCell>
                 </TableRow>

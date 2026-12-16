@@ -1,15 +1,18 @@
 // A vote shown on the proposal page as soon as its transaction confirms,
 // before the indexer has it
 import type { EnhancedProposalWithVotes } from 'indexer/types'
-import { ZkTokenGovernor } from 'shared/contracts'
-import { type Log, isAddressEqual, parseEventLogs } from 'viem'
+import {
+  ZkProtocolUpgradeVetoGovernor,
+  ZkTokenGovernor,
+} from 'shared/contracts'
+import { type Address, type Log, isAddressEqual, parseEventLogs } from 'viem'
 
 type Proposal = EnhancedProposalWithVotes
 type Vote = Proposal['votes'][number]
 
 export type OwnVote = Pick<
   Vote,
-  'voter' | 'support' | 'weight' | 'reason' | 'transaction'
+  'voter' | 'support' | 'weight' | 'reason' | 'transaction' | 'governor'
 >
 
 /**
@@ -30,20 +33,24 @@ const TOTALS = ['againstVotes', 'forVotes', 'abstainVotes'] as const
  */
 export function ownVoteFromReceipt(
   logs: Log[],
-  proposal: Pick<Proposal, 'governor' | 'id'>
+  proposal: Pick<Proposal, 'id'>,
+  /** The governor voted on: a ZIP's council and veto votes share its id */
+  governor: Address
 ): OwnVote | undefined {
+  // Every governor's `VoteCast` has the same signature
   const event = parseEventLogs({
     abi: ZkTokenGovernor.abi,
     eventName: 'VoteCast',
     logs,
   }).find(
     (log) =>
-      isAddressEqual(log.address, proposal.governor) &&
+      isAddressEqual(log.address, governor) &&
       log.args.proposalId === BigInt(proposal.id)
   )
   if (!event) return
 
   return {
+    governor: event.address.toLowerCase() as Vote['governor'],
     voter: event.args.voter.toLowerCase() as Vote['voter'],
     support: event.args.support,
     weight: event.args.weight.toString(),
@@ -65,24 +72,46 @@ export function withOwnVote(
   if (state.indexedAfter && state.indexedAfter !== proposal) return proposal
 
   const { vote } = state
+  const row = {
+    ...vote,
+    id: vote.transaction,
+    proposalId: proposal.id,
+    proposalStartTimestamp: proposal.startTimestamp,
+    timestamp: '0',
+  }
+
+  // A council member's vote on a ZIP
+  if (proposal.optimistic && isAddressEqual(vote.governor, proposal.governor)) {
+    const total = TOTALS[vote.support]
+    if (!total) return proposal
+    return {
+      ...proposal,
+      [total]: (BigInt(proposal[total]) + BigInt(vote.weight)).toString(),
+      councilVotes: [...proposal.councilVotes, row],
+    }
+  }
+
+  const didntVote = proposal.didntVote.filter(
+    (account) => account.address.toLowerCase() !== vote.voter
+  )
+
+  // A delegate's veto of a ZIP
+  if (isAddressEqual(vote.governor, ZkProtocolUpgradeVetoGovernor.address)) {
+    const vetoVotes = BigInt(proposal.vetoVotes ?? 0) + BigInt(vote.weight)
+    return {
+      ...proposal,
+      vetoVotes: vetoVotes.toString(),
+      votes: [row, ...proposal.votes],
+      didntVote,
+    }
+  }
+
   const total = TOTALS[vote.support]
   if (!total) return proposal
   return {
     ...proposal,
     [total]: (BigInt(proposal[total]) + BigInt(vote.weight)).toString(),
-    votes: [
-      {
-        ...vote,
-        id: vote.transaction,
-        governor: proposal.governor,
-        proposalId: proposal.id,
-        proposalStartTimestamp: proposal.startTimestamp,
-        timestamp: '0',
-      },
-      ...proposal.votes,
-    ],
-    didntVote: proposal.didntVote.filter(
-      (account) => account.address.toLowerCase() !== vote.voter
-    ),
+    votes: [row, ...proposal.votes],
+    didntVote,
   }
 }

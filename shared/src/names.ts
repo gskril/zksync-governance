@@ -58,3 +58,18 @@ export const delegateNames: Record<Address, string> = {
   '0x2a7fdc3a466d0c6922a3ee1f99ce9bb12170eda2': 'Cronos Labs',
   '0xafc7805c640c4a9e5d28f6a5eae23b50e59b831c': 'Dedaub',
 }
+
+/**
+ * Security Council members' Safes, which hold the Protocol Upgrade Council's
+ * seats (ZIP-21). Lowercase, like the indexer.
+ */
+export const councilMemberNames: Record<Address, string> = {
+  '0xe38dc029623f0af56bdc46e5318610e257d6b760': 'Matter Labs',
+  '0x870ec9631e28ee6c8b304e238e9b6890a99ab8aa': 'Nethermind',
+  '0x305798c076b64be35aa6367c6632b79e29d0113a': 'OpenZeppelin',
+  '0x356cf4ac9fa86f0a9dddc62e48082fe5cd14be7b': 'Spearbit',
+  '0x3043bf9c9a512d20dda2c2b2c3d69af6f7fcd5b1': 'Chainlight',
+  '0x9bc8d216d63b38c390e465d664feb63b67659c13': 'Cyfrin',
+  '0xdbc2e250cba867d6619bed342ca3eca7b71e8b82': 'Dedaub',
+  '0x46fc9a8a72456c84f42c5c9e5df46984c0078b15': 'PeckShield',
+}

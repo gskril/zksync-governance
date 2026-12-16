@@ -8,6 +8,7 @@ import type {
 import { formatEther } from 'viem'
 
 import type { Delegate } from './indexer'
+import { seats, statusLabel, votingPeriod } from './optimistic'
 import { getGovernorName, parseVotes } from './utils'
 
 /** Known names and ENS names by lowercase address */
@@ -31,6 +32,8 @@ export function homeMarkdown(
     '',
     `The ${proposals.length} proposals to ZKsync's governors, newest first. Each link has the full text, onchain actions and the larger votes. Votes are in ZK.`,
     '',
+    "Protocol upgrades (ZIPs, on the Protocol Upgrade Council) are optimistic: council members vote on one first, in seats, then it passes unless delegates veto it. A ZIP's For column is the council's votes, and its Against column the delegates' vetoes in ZK.",
+    '',
     `Delegates and their voting power: ${site}/delegates.md`,
     '',
     '| Proposal | Governor | Status | Voting ends | For | Against | Abstain |',
@@ -39,11 +42,15 @@ export function homeMarkdown(
       row(
         `[${cell(p.title)}](${site}/proposal/${p.id}.md)`,
         getGovernorName(p.governor),
-        p.status,
-        date(p.endTimestamp),
-        zk(p.forVotes),
-        zk(p.againstVotes),
-        zk(p.abstainVotes)
+        statusLabel(p),
+        date(votingPeriod(p).end),
+        ...(p.optimistic
+          ? [
+              seats(p.forVotes),
+              p.vetoVotes == null ? '' : `${zk(p.vetoVotes)} vetoed`,
+              '',
+            ]
+          : [zk(p.forVotes), zk(p.againstVotes), zk(p.abstainVotes)])
       )
     )
   )
@@ -64,14 +71,20 @@ export function proposalMarkdown(
   return lines(
     `# ${text(p.title)}`,
     '',
-    `- Status: ${p.status}`,
+    `- Status: ${statusLabel(p)}`,
     `- Governor: ${getGovernorName(p.governor)} (${p.governor})`,
     `- Proposer: ${who(p.proposer, names)}`,
     `- Created: ${date(p.createdAtTimestamp)}`,
-    `- Voting: ${date(p.startTimestamp)} to ${date(p.endTimestamp)}`,
-    ...events.flatMap(([event, at]) => (at ? `- ${event}: ${date(at)}` : [])),
-    `- Votes: ${zk(p.forVotes)} for, ${zk(p.againstVotes)} against, ${zk(p.abstainVotes)} abstain (ZK)`,
-    `- Quorum: ${zk(p.quorum)} ZK of for votes, ${p.quorumReached ? 'reached' : 'not reached'}`,
+    ...(p.optimistic
+      ? optimisticLines(p)
+      : [
+          `- Voting: ${date(p.startTimestamp)} to ${date(p.endTimestamp)}`,
+          ...events.flatMap(([event, at]) =>
+            at ? `- ${event}: ${date(at)}` : []
+          ),
+          `- Votes: ${zk(p.forVotes)} for, ${zk(p.againstVotes)} against, ${zk(p.abstainVotes)} abstain (ZK)`,
+          `- Quorum: ${zk(p.quorum)} ZK of for votes, ${p.quorumReached ? 'reached' : 'not reached'}`,
+        ]),
     `- Web: ${site}/proposal/${p.id}`,
     `- JSON: ${json}`,
     '',
@@ -83,7 +96,27 @@ export function proposalMarkdown(
         `   ${calldata(p.calldatas[i], json)}`
       )
     ),
-    `## Votes of at least 5,000 ZK (${p.votes.length})`,
+    ...(p.optimistic
+      ? [
+          `## Council votes (${p.councilVotes.length})`,
+          '',
+          ...(p.councilVotes.length
+            ? [
+                '| Member | Vote | Reason |',
+                '| --- | --- | --- |',
+                ...p.councilVotes.map((v) =>
+                  row(
+                    cell(who(v.voter, names)),
+                    SUPPORT[v.support],
+                    cell(v.reason)
+                  )
+                ),
+                '',
+              ]
+            : []),
+        ]
+      : []),
+    `## ${p.optimistic ? 'Vetoes' : 'Votes'} of at least 5,000 ZK (${p.votes.length})`,
     '',
     ...(p.votes.length
       ? [
@@ -92,7 +125,7 @@ export function proposalMarkdown(
           ...p.votes.map((v) =>
             row(
               cell(who(v.voter, names)),
-              SUPPORT[v.support],
+              p.optimistic ? 'Veto' : SUPPORT[v.support],
               zk(v.weight),
               cell(v.reason)
             )
@@ -152,8 +185,8 @@ export function delegateMarkdown(
           ...d.voteCasts.map((v) =>
             row(
               `[${cell(v.proposal.title)}](${site}/proposal/${v.proposalId}.md)`,
-              v.proposal.status,
-              SUPPORT[v.support],
+              statusLabel(v.proposal),
+              v.proposal.optimistic ? 'Veto' : SUPPORT[v.support],
               zk(v.weight),
               cell(v.reason)
             )
@@ -161,6 +194,39 @@ export function delegateMarkdown(
         ]
       : ['No votes yet.'])
   )
+}
+
+/**
+ * A ZIP's council vote and veto period. It passes unless delegates veto it,
+ * once two council members vote for it.
+ */
+function optimisticLines(p: EnhancedProposalWithVotes) {
+  const out = [
+    '- Process: optimistic. Council members vote first, then it passes unless delegates veto it in the veto period. A Supermajority Governor vote can override a veto.',
+    `- Council vote: ${date(p.startTimestamp)} to ${date(p.endTimestamp)}, ${seats(p.forVotes)} for of ${seats(p.quorum)} needed, ${seats(p.againstVotes)} against, ${seats(p.abstainVotes)} abstain`,
+  ]
+  if (p.stage !== 'veto') return out
+
+  out.push(
+    `- Veto period: ${date(p.vetoStartTimestamp!)} to ${date(p.vetoEndTimestamp!)}${p.vetoExtended ? ' (extended)' : ''}`,
+    `- Vetoes: ${zk(p.vetoVotes ?? '0')} ZK of ${zk(p.vetoThreshold ?? '0')} ZK needed to veto${p.vetoExtensionThreshold && !p.vetoExtended ? `. ${zk(p.vetoExtensionThreshold)} ZK extends the veto period once` : ''}`
+  )
+  const events = [
+    ['Vetoed by the ZKsync Foundation', p.guardianVetoedAtTimestamp],
+    ['Veto overridden', p.vetoOverriddenAtTimestamp],
+    ['Queued', p.queuedAtTimestamp],
+    ['Executed', p.executedAtTimestamp],
+    ['Canceled', p.canceledAtTimestamp],
+  ] as const
+  out.push(
+    ...events.flatMap(([event, at]) => (at ? `- ${event}: ${date(at)}` : []))
+  )
+  for (const o of p.overrides) {
+    out.push(
+      `- Override vote: ${cell(o.title)} (${o.status}), proposal ${o.id}`
+    )
+  }
+  return out
 }
 
 /** Long calldata (some is over 100 KB) is only useful decoded */

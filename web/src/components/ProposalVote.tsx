@@ -2,22 +2,25 @@
 
 import { EnhancedProposalWithVotes } from 'indexer/types'
 import Link from 'next/link'
-import { delegateNames } from 'shared'
+import { councilMemberNames, delegateNames } from 'shared'
 import { Address } from 'viem'
 // import { useInView } from 'react-intersection-observer'
 import { useEnsName } from 'wagmi'
 
 import { Typography } from '@/components/ui/typography'
 import { env } from '@/lib/env'
+import { seats } from '@/lib/optimistic'
 import { bigintToFormattedString, cn, nameWithFallback } from '@/lib/utils'
 
 type Props = {
   vote?: EnhancedProposalWithVotes['votes'][number]
   voter: Address
   weight: string
+  /** On a ZIP: a council member's vote (in seats), or a delegate's veto */
+  kind?: 'council' | 'veto'
 }
 
-export function ProposalVote({ vote, voter, weight }: Props) {
+export function ProposalVote({ vote, voter, weight, kind }: Props) {
   // TODO: Find a way to do this in batches so we can take advantage of multicall
   // const { ref, inView } = useInView({
   //   rootMargin: '100px',
@@ -25,7 +28,8 @@ export function ProposalVote({ vote, voter, weight }: Props) {
   //   triggerOnce: true, // Only trigger once when it comes into view
   // })
 
-  const manualName = delegateNames[voter]
+  const manualName =
+    kind === 'council' ? councilMemberNames[voter] : delegateNames[voter]
 
   const { data: ensName } = useEnsName({
     address: voter,
@@ -49,9 +53,20 @@ export function ProposalVote({ vote, voter, weight }: Props) {
             alt={nameWithFallback(ensName, voter)}
             className="size-6 rounded-full object-cover"
           />
-          <Link href={`/delegates/${voter}`}>
-            {nameWithFallback(manualName || ensName, voter)}
-          </Link>
+          {kind === 'council' ? (
+            // A member's Safe, not a delegate
+            <a
+              href={`https://explorer.zksync.io/address/${voter}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {nameWithFallback(manualName || ensName, voter)}
+            </a>
+          ) : (
+            <Link href={`/delegates/${voter}`}>
+              {nameWithFallback(manualName || ensName, voter)}
+            </Link>
+          )}
           {vote && (
             <span
               className={cn(
@@ -61,16 +76,20 @@ export function ProposalVote({ vote, voter, weight }: Props) {
                 'font-medium'
               )}
             >
-              {vote.support === 0
-                ? 'voted against'
-                : vote.support === 1
-                  ? 'voted for'
-                  : 'abstained'}
+              {kind === 'veto'
+                ? 'vetoed'
+                : vote.support === 0
+                  ? 'voted against'
+                  : vote.support === 1
+                    ? 'voted for'
+                    : 'abstained'}
             </span>
           )}
         </div>
 
-        <div>{bigintToFormattedString(weight)}</div>
+        <div>
+          {kind === 'council' ? seats(weight) : bigintToFormattedString(weight)}
+        </div>
       </div>
 
       {vote?.reason && (
