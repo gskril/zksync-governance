@@ -70,10 +70,7 @@ function proposalCache(prop: {
   return CACHE.data
 }
 
-/**
- * Right after a ZIP's veto period ends, a veto in its last blocks may still be indexing, and may have
- * extended the period. Until this long after the deadline, its page is treated as still taking votes.
- */
+/** A veto in the last blocks may still be indexing, and may have extended the period */
 const VETO_SETTLE_SECONDS = 10 * 60
 
 function isVetoSettling(prop: { vetoEndTimestamp: string | null }) {
@@ -159,7 +156,6 @@ app.get('/proposals', async (c) => {
   return c.json(body)
 })
 
-/** Hex columns are stored lowercase */
 const lower = (address: string) => address.toLowerCase() as Hex
 
 // TODO: Implement pagination of voters
@@ -181,8 +177,6 @@ app.get('/proposals/:proposalId', async (c) => {
     return c.json({ error: 'Proposal not found' }, 404)
   }
 
-  // An optimistic proposal's (a ZIP's) council and veto votes share its id. Delegates veto it on the
-  // Veto Governor.
   const votes = await indexer.db
     .selectFrom('voteCastEvent')
     .selectAll()
@@ -198,13 +192,13 @@ app.get('/proposals/:proposalId', async (c) => {
     .orderBy('weight', 'desc')
     .execute()
 
-  // Each member has one seat, so every vote counts
   const councilVotes = prop.optimistic
     ? await indexer.db
         .selectFrom('voteCastEvent')
         .selectAll()
         .where('proposalId', '=', proposalId)
         .where('governor', '=', lower(ZkProtocolUpgradeCouncilGovernor.address))
+        .where('weight', '>', 0n)
         .orderBy('timestamp')
         .execute()
     : []

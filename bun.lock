@@ -27,6 +27,9 @@
     "shared": {
       "name": "shared",
       "version": "0.0.1",
+      "dependencies": {
+        "viem": "^2.58.10",
+      },
       "devDependencies": {
         "typescript": "^5.8.3",
       },

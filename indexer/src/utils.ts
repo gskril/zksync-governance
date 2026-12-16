@@ -73,7 +73,6 @@ type ProposalVotes = {
   againstVotes: Num
   quorum: Num
 }
-/** Optimistic governance (ZIPs). `optimistic` is false, and the rest null, for other proposals. */
 type ProposalVeto = {
   optimistic: boolean
   vetoStartTimestamp: Num | null
@@ -84,10 +83,6 @@ type ProposalVeto = {
   vetoOverriddenAtTimestamp: Num | null
 }
 
-/**
- * Where an optimistic proposal (a ZIP) is: voted on by the council, or open to a veto by delegates once
- * the council forwards it. `null` for other proposals, which have one vote.
- */
 export function getPropStage(
   prop: Pick<ProposalVeto, 'optimistic' | 'vetoStartTimestamp'>
 ): Stage {
@@ -112,8 +107,7 @@ export function getPropStatus(
 
   const quorumReached = getPropQuorumReached(prop)
 
-  // The council's vote passes as soon as enough members vote for it (its quorum is also its
-  // super-quorum), and against votes can't stop it
+  // The council's quorum is also its super-quorum, and against votes don't count
   if (prop.optimistic) {
     if (quorumReached) return 'succeeded'
     if (BigInt(prop.endTimestamp) >= now) return 'active'
@@ -128,11 +122,7 @@ export function getPropStatus(
   return 'defeated'
 }
 
-/**
- * A forwarded optimistic proposal passes unless vetoed: by veto votes reaching the threshold when the
- * veto period ends, or by the ZKsync Foundation (the guardian) right away. A Supermajority Governor
- * vote can override a veto after the veto period. `succeeded` means it can be queued.
- */
+/** A guardian veto applies at once, a vote veto at the deadline */
 function getVetoStatus(prop: ProposalVeto, now: bigint): Status {
   const overridden = prop.vetoOverriddenAtTimestamp != null
   if (prop.guardianVetoedAtTimestamp != null && !overridden) return 'vetoed'
@@ -140,15 +130,8 @@ function getVetoStatus(prop: ProposalVeto, now: bigint): Status {
   if (BigInt(prop.vetoStartTimestamp!) > now) return 'pending'
   if (BigInt(prop.vetoEndTimestamp!) >= now) return 'active'
 
-  if (isVetoThresholdReached(prop) && !overridden) return 'vetoed'
-  return 'succeeded'
-}
-
-export function isVetoThresholdReached(
-  prop: Pick<ProposalVeto, 'vetoVotes' | 'vetoThreshold'>
-) {
-  if (prop.vetoVotes == null || prop.vetoThreshold == null) return false
-  return BigInt(prop.vetoVotes) >= BigInt(prop.vetoThreshold)
+  const vetoed = BigInt(prop.vetoVotes ?? 0) >= BigInt(prop.vetoThreshold!)
+  return vetoed && !overridden ? 'vetoed' : 'succeeded'
 }
 
 export function getPropQuorumReached(prop: ProposalVotes) {

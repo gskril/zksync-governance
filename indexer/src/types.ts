@@ -11,13 +11,9 @@ export type Status =
   | 'queued'
   | 'executed'
   | 'expired'
-  /** An optimistic proposal (a ZIP) that delegates or the ZKsync Foundation vetoed */
   | 'vetoed'
 
-/**
- * An optimistic proposal's (a ZIP's) stage: the council's vote, then the veto period once the council
- * forwards it. `pending`, `active` and `succeeded` apply to the stage. `null` for other proposals.
- */
+/** A ZIP's stage, which `pending`, `active` and `succeeded` refer to */
 export type Stage = 'council' | 'veto' | null
 
 /** JSON responses carry bigints as strings. */
@@ -65,13 +61,10 @@ export type EnhancedProposal = ReplaceBigInts<Proposal> & {
 }
 
 export type EnhancedProposalWithVotes = EnhancedProposal & {
-  /** Delegates' votes of at least 5,000 ZK. On an optimistic proposal (a ZIP), their vetoes. */
+  /** On a ZIP, vetoes */
   votes: ReplaceBigInts<VoteCast>[]
-  /** The top 50 delegates with no vote in `votes` */
   didntVote: ReplaceBigInts<Account>[]
-  /** On an optimistic proposal, the council members' votes (in seats). Empty for others. */
   councilVotes: ReplaceBigInts<VoteCast>[]
-  /** Supermajority Governor proposals to override a veto of this one */
   overrides: Pick<EnhancedProposalSummary, 'id' | 'title' | 'status'>[]
 }
 

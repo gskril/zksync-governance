@@ -1,30 +1,17 @@
-// Handlers shared by the governors, which emit the same `ProposalCreated` and `VoteCast` events
-import type { Db } from '@gregskril/evm-indexer'
-import { type Hex, keccak256, toHex } from 'viem'
+import type { Db, EventArgs, IndexedEvent } from '@gregskril/evm-indexer'
+import { ZkTokenGovernor } from 'shared/contracts'
+import { keccak256, toHex } from 'viem'
 
 import type { schema } from './schema'
 import { getSummary, getTitle, removeTitle } from './utils'
 
-type ProposalCreated = {
-  block: { number: bigint; timestamp: bigint }
-  transaction: { hash: Hex }
-  log: { address: Hex }
-  args: {
-    proposalId: bigint
-    proposer: Hex
-    targets: readonly Hex[]
-    values: readonly bigint[]
-    signatures: readonly string[]
-    calldatas: readonly Hex[]
-    voteStart: bigint
-    voteEnd: bigint
-    description: string
-  }
-}
+// Every governor emits these with the same arguments
+type GovernorEvent<E extends string> = IndexedEvent<
+  EventArgs<typeof ZkTokenGovernor.abi, E>
+>
 
-/** Inserts a proposal, with no votes yet */
 export async function createProposal(
-  event: ProposalCreated,
+  event: GovernorEvent<'ProposalCreated'>,
   db: Db<typeof schema>,
   extra: {
     quorum: bigint
@@ -33,14 +20,10 @@ export async function createProposal(
   }
 ) {
   const { args } = event
-  // Ids hash the actions and description, not the governor. If a council member resubmits an old
-  // Protocol Governor proposal word for word, the newer proposal replaces it rather than halting
-  // the indexer on a duplicate key.
-  if (await db.find('proposal', { id: args.proposalId })) {
-    console.warn(
-      `Proposal ${args.proposalId} on ${event.log.address} replaces an earlier one with the same id`
-    )
-    await db.delete('proposal', { id: args.proposalId })
+  // Ids don't include the governor. A word-for-word resubmission on another
+  // governor replaces the old proposal instead of halting on a duplicate key.
+  if (await db.delete('proposal', { id: args.proposalId })) {
+    console.warn(`Proposal ${args.proposalId} replaced an earlier one`)
   }
   await db.insert('proposal', {
     id: args.proposalId,
@@ -58,7 +41,7 @@ export async function createProposal(
     governor: event.log.address,
     proposer: args.proposer,
     targets: args.targets,
-    values: args.values.map((v) => String(v)),
+    values: args.values.map(String),
     signatures: args.signatures,
     calldatas: args.calldatas,
     description: removeTitle(args.description),
@@ -66,30 +49,11 @@ export async function createProposal(
   })
 }
 
-/** A `VoteCast` event, which every governor emits with the same arguments */
-type VoteCast = {
-  id: string
-  block: { timestamp: bigint }
-  transaction: { hash: Hex }
-  log: { address: Hex }
-  args: {
-    voter: Hex
-    proposalId: bigint
-    support: number
-    weight: bigint
-    reason: string
-  }
-}
-
-// 0 = against, 1 = for, 2 = abstain
 const TOTALS = ['againstVotes', 'forVotes', 'abstainVotes'] as const
 
-/**
- * Records a vote and adds it to the proposal's totals: `votes` for a vote on a standard governor or the
- * Council Governor, `veto` for a veto on the Veto Governor (which only takes votes against).
- */
+/** `veto` adds to a ZIP's veto votes, `votes` to the for/against/abstain totals */
 export async function recordVote(
-  event: VoteCast,
+  event: GovernorEvent<'VoteCast'>,
   db: Db<typeof schema>,
   tally: 'votes' | 'veto'
 ) {
@@ -104,25 +68,18 @@ export async function recordVote(
     voter: args.voter,
     proposalId: args.proposalId,
     proposalStartTimestamp:
-      (tally === 'veto' ? proposal?.vetoStartTimestamp : null) ??
-      proposal?.startTimestamp ??
+      (tally === 'veto' && proposal?.vetoStartTimestamp) ||
+      proposal?.startTimestamp ||
       0n,
     support: args.support,
     weight: args.weight,
     reason: args.reason,
   })
 
-  if (tally === 'veto') {
-    await db.update('proposal', { id: args.proposalId }, (row) => ({
-      vetoVotes: (row.vetoVotes ?? 0n) + args.weight,
-    }))
-    return
-  }
-
-  const column = TOTALS[args.support]
+  const column = tally === 'veto' ? 'vetoVotes' : TOTALS[args.support]
   if (column) {
     await db.update('proposal', { id: args.proposalId }, (row) => ({
-      [column]: row[column] + args.weight,
+      [column]: (row[column] ?? 0n) + args.weight,
     }))
   }
 }

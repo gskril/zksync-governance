@@ -56,9 +56,8 @@ export const indexer = createIndexer({
         ZkGovOpsGovernor.address,
         ZkSupermajorityGovernor.address,
       ],
-      startBlock: back ?? ZkProtocolGovernor.startBlock, // earliest deployment of these governors
+      startBlock: back ?? ZkProtocolGovernor.startBlock, // earliest deployment of the governors
     },
-    // Optimistic governance for protocol upgrades (`OptimisticGovernor.ts`)
     CouncilGovernor: {
       chain: 'zkSync',
       abi: ZkProtocolUpgradeCouncilGovernor.abi,

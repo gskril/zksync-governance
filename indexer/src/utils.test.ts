@@ -1,182 +1,131 @@
-import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
+import { afterAll, expect, setSystemTime, test } from 'bun:test'
 
-import { getPropStage, getPropStatus } from './utils'
+import { getPropStage, getPropStatus, toJson } from './utils'
 
 const NOW = 1_800_000_000
 const DAY = 86_400
+const at = (days: number) => BigInt(NOW + days * DAY)
 const ZK = (n: number) => BigInt(n) * 10n ** 18n
 
 const standard = {
-  executedAtTimestamp: null,
-  canceledAtTimestamp: null,
-  queuedAtTimestamp: null,
-  startTimestamp: BigInt(NOW - DAY),
-  endTimestamp: BigInt(NOW + DAY),
+  executedAtTimestamp: null as bigint | null,
+  canceledAtTimestamp: null as bigint | null,
+  queuedAtTimestamp: null as bigint | null,
+  startTimestamp: at(-1),
+  endTimestamp: at(1),
   forVotes: 0n,
   againstVotes: 0n,
   quorum: ZK(630_000_000),
   optimistic: false,
-  vetoStartTimestamp: null,
-  vetoEndTimestamp: null,
-  vetoVotes: null,
-  vetoThreshold: null,
-  guardianVetoedAtTimestamp: null,
-  vetoOverriddenAtTimestamp: null,
+  vetoStartTimestamp: null as bigint | null,
+  vetoEndTimestamp: null as bigint | null,
+  vetoVotes: null as bigint | null,
+  vetoThreshold: null as bigint | null,
+  guardianVetoedAtTimestamp: null as bigint | null,
+  vetoOverriddenAtTimestamp: null as bigint | null,
 }
-
-/** A ZIP in its council vote: 2 seats to pass */
 const council = { ...standard, optimistic: true, quorum: ZK(2) }
-
-/** A ZIP the council forwarded, in its veto period */
 const veto = {
   ...council,
   forVotes: ZK(2),
-  startTimestamp: BigInt(NOW - 5 * DAY),
-  endTimestamp: BigInt(NOW - 2 * DAY),
-  vetoStartTimestamp: BigInt(NOW - DAY),
-  vetoEndTimestamp: BigInt(NOW + 4 * DAY),
+  vetoStartTimestamp: at(-1),
+  vetoEndTimestamp: at(4),
   vetoVotes: 0n,
   vetoThreshold: ZK(630_000_000),
 }
-const vetoEnded = {
-  ...veto,
-  vetoStartTimestamp: BigInt(NOW - 6 * DAY),
-  vetoEndTimestamp: BigInt(NOW - DAY),
-}
+const vetoEnded = { ...veto, vetoEndTimestamp: at(-1) }
 
 setSystemTime(new Date(NOW * 1000))
-afterEach(() => setSystemTime(new Date(NOW * 1000)))
+afterAll(() => setSystemTime())
 
-describe('standard proposals', () => {
-  test('need quorum and more for than against', () => {
-    expect(getPropStatus(standard)).toBe('active')
-    const ended = { ...standard, endTimestamp: BigInt(NOW - 1) }
-    expect(getPropStatus({ ...ended, forVotes: ZK(700_000_000) })).toBe(
-      'succeeded'
-    )
-    expect(
-      getPropStatus({
-        ...ended,
-        forVotes: ZK(700_000_000),
-        againstVotes: ZK(800_000_000),
-      })
-    ).toBe('defeated')
-    expect(getPropStatus({ ...ended, forVotes: ZK(1) })).toBe('defeated')
-  })
-
-  test('have no stage', () => {
-    expect(getPropStage(standard)).toBeNull()
-  })
+test.each([
+  ['standard, voting', standard, 'active'],
+  [
+    'standard, passed',
+    { ...standard, endTimestamp: at(-1), forVotes: ZK(700_000_000) },
+    'succeeded',
+  ],
+  [
+    'standard, more against',
+    {
+      ...standard,
+      endTimestamp: at(-1),
+      forVotes: ZK(700_000_000),
+      againstVotes: ZK(800_000_000),
+    },
+    'defeated',
+  ],
+  [
+    'standard, no quorum',
+    { ...standard, endTimestamp: at(-1), forVotes: ZK(1) },
+    'defeated',
+  ],
+  ['council, pending', { ...council, startTimestamp: at(1) }, 'pending'],
+  ['council, 1 seat for', { ...council, forVotes: ZK(1) }, 'active'],
+  [
+    'council, passes early despite against',
+    { ...council, forVotes: ZK(2), againstVotes: ZK(6) },
+    'succeeded',
+  ],
+  [
+    'council, ended short',
+    { ...council, forVotes: ZK(1), endTimestamp: at(-1) },
+    'defeated',
+  ],
+  ['council, canceled', { ...council, canceledAtTimestamp: at(0) }, 'canceled'],
+  ['veto, pending', { ...veto, vetoStartTimestamp: at(1) }, 'pending'],
+  ['veto, active', veto, 'active'],
+  [
+    'veto, active past the threshold',
+    { ...veto, vetoVotes: ZK(700_000_000) },
+    'active',
+  ],
+  [
+    'veto, ended unvetoed',
+    { ...vetoEnded, vetoVotes: ZK(629_999_999) },
+    'succeeded',
+  ],
+  ['veto, vetoed', { ...vetoEnded, vetoVotes: ZK(630_000_000) }, 'vetoed'],
+  [
+    'veto, guardian veto',
+    { ...veto, guardianVetoedAtTimestamp: at(0) },
+    'vetoed',
+  ],
+  [
+    'veto, vote veto overridden',
+    {
+      ...vetoEnded,
+      vetoVotes: ZK(700_000_000),
+      vetoOverriddenAtTimestamp: at(0),
+    },
+    'succeeded',
+  ],
+  [
+    'veto, guardian veto overridden',
+    {
+      ...vetoEnded,
+      guardianVetoedAtTimestamp: at(-2),
+      vetoOverriddenAtTimestamp: at(0),
+    },
+    'succeeded',
+  ],
+  ['veto, queued', { ...vetoEnded, queuedAtTimestamp: at(0) }, 'queued'],
+  [
+    'veto, executed',
+    { ...vetoEnded, queuedAtTimestamp: at(0), executedAtTimestamp: at(0) },
+    'executed',
+  ],
+  [
+    'API strings',
+    toJson({ ...vetoEnded, vetoVotes: ZK(700_000_000) }),
+    'vetoed',
+  ],
+] as const)('%s', (_, prop, status) => {
+  expect(getPropStatus(prop)).toBe(status)
 })
 
-describe('optimistic proposals in the council vote', () => {
-  test('are pending, then active', () => {
-    expect(getPropStage(council)).toBe('council')
-    expect(getPropStatus({ ...council, startTimestamp: BigInt(NOW + 1) })).toBe(
-      'pending'
-    )
-    expect(getPropStatus({ ...council, forVotes: ZK(1) })).toBe('active')
-  })
-
-  test('pass as soon as two members vote for, whatever the against votes', () => {
-    expect(
-      getPropStatus({ ...council, forVotes: ZK(2), againstVotes: ZK(6) })
-    ).toBe('succeeded')
-  })
-
-  test('fail if voting ends without two for votes', () => {
-    expect(
-      getPropStatus({
-        ...council,
-        forVotes: ZK(1),
-        endTimestamp: BigInt(NOW - 1),
-      })
-    ).toBe('defeated')
-  })
-
-  test('can be canceled', () => {
-    expect(
-      getPropStatus({ ...council, canceledAtTimestamp: BigInt(NOW) })
-    ).toBe('canceled')
-  })
-})
-
-describe('optimistic proposals in the veto period', () => {
-  test('are pending, then active', () => {
-    expect(getPropStage(veto)).toBe('veto')
-    expect(
-      getPropStatus({ ...veto, vetoStartTimestamp: BigInt(NOW + 1) })
-    ).toBe('pending')
-    expect(getPropStatus(veto)).toBe('active')
-  })
-
-  test('stay active until the deadline, even past the threshold', () => {
-    expect(getPropStatus({ ...veto, vetoVotes: ZK(700_000_000) })).toBe(
-      'active'
-    )
-  })
-
-  test('pass unless vetoed', () => {
-    expect(getPropStatus(vetoEnded)).toBe('succeeded')
-    expect(getPropStatus({ ...vetoEnded, vetoVotes: ZK(629_999_999) })).toBe(
-      'succeeded'
-    )
-    expect(getPropStatus({ ...vetoEnded, vetoVotes: ZK(630_000_000) })).toBe(
-      'vetoed'
-    )
-  })
-
-  test('are vetoed by the guardian right away', () => {
-    expect(
-      getPropStatus({ ...veto, guardianVetoedAtTimestamp: BigInt(NOW) })
-    ).toBe('vetoed')
-  })
-
-  test('pass again once a veto is overridden', () => {
-    const overridden = { vetoOverriddenAtTimestamp: BigInt(NOW) }
-    expect(
-      getPropStatus({
-        ...vetoEnded,
-        vetoVotes: ZK(700_000_000),
-        ...overridden,
-      })
-    ).toBe('succeeded')
-    expect(
-      getPropStatus({
-        ...vetoEnded,
-        guardianVetoedAtTimestamp: BigInt(NOW - 2 * DAY),
-        ...overridden,
-      })
-    ).toBe('succeeded')
-  })
-
-  test('are queued, then executed', () => {
-    expect(
-      getPropStatus({ ...vetoEnded, queuedAtTimestamp: BigInt(NOW) })
-    ).toBe('queued')
-    expect(
-      getPropStatus({
-        ...vetoEnded,
-        queuedAtTimestamp: BigInt(NOW - 1),
-        executedAtTimestamp: BigInt(NOW),
-      })
-    ).toBe('executed')
-  })
-
-  test('read API responses (strings)', () => {
-    expect(
-      getPropStatus({
-        ...vetoEnded,
-        startTimestamp: String(vetoEnded.startTimestamp),
-        endTimestamp: String(vetoEnded.endTimestamp),
-        forVotes: '2000000000000000000',
-        againstVotes: '0',
-        quorum: '2000000000000000000',
-        vetoStartTimestamp: String(vetoEnded.vetoStartTimestamp),
-        vetoEndTimestamp: String(vetoEnded.vetoEndTimestamp),
-        vetoVotes: String(ZK(700_000_000)),
-        vetoThreshold: String(ZK(630_000_000)),
-      })
-    ).toBe('vetoed')
-  })
+test('stage', () => {
+  expect(getPropStage(standard)).toBeNull()
+  expect(getPropStage(council)).toBe('council')
+  expect(getPropStage(veto)).toBe('veto')
 })

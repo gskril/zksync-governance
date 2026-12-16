@@ -8,25 +8,23 @@ import { type Hex, decodeFunctionData, isAddressEqual } from 'viem'
 import { indexer } from './indexer'
 import { createProposal, recordVote } from './proposals'
 
-/**
- * The vetoed proposal a Supermajority Governor proposal would restore: its only action is the Veto
- * Governor's `overrideVeto(proposalId)`.
- */
+/** The vetoed ZIP a Supermajority Governor proposal would restore */
 function overriddenProposal(
   governor: Hex,
   targets: readonly Hex[],
   calldatas: readonly Hex[]
 ) {
-  const [target, data] = [targets[0], calldatas[0]]
-  if (!isAddressEqual(governor, ZkSupermajorityGovernor.address)) return null
-  if (targets.length !== 1 || !target || !data) return null
-  if (!isAddressEqual(target, ZkProtocolUpgradeVetoGovernor.address)) {
+  if (
+    !isAddressEqual(governor, ZkSupermajorityGovernor.address) ||
+    targets.length !== 1 ||
+    !isAddressEqual(targets[0]!, ZkProtocolUpgradeVetoGovernor.address)
+  ) {
     return null
   }
   try {
     const call = decodeFunctionData({
       abi: ZkProtocolUpgradeVetoGovernor.abi,
-      data,
+      data: calldatas[0]!,
     })
     return call.functionName === 'overrideVeto' ? call.args[0] : null
   } catch {
@@ -50,13 +48,15 @@ indexer.on('Governor:ProposalCanceled', async ({ event, db }) => {
 
 indexer.on('Governor:ProposalCreated', async ({ event, db, client }) => {
   const args = event.args
+  const values = args.values.map((v) => String(v))
+
   await db.insert('proposalCreatedEvent', {
     id: event.id,
     timestamp: event.block.timestamp,
     proposalId: args.proposalId,
     proposer: args.proposer,
     targets: args.targets,
-    values: args.values.map((v) => String(v)),
+    values,
     signatures: args.signatures,
     calldatas: args.calldatas,
     voteStart: args.voteStart,
@@ -64,7 +64,7 @@ indexer.on('Governor:ProposalCreated', async ({ event, db, client }) => {
     description: args.description,
   })
 
-  // Minimum number of for votes required for a proposal to be successful
+  // Minimum number of cast voted required for a proposal to be successful
   const quorum = await client.readContract({
     abi: ZkTokenGovernor.abi,
     address: event.log.address,
@@ -140,6 +140,6 @@ indexer.on('Governor:TimelockChange', async ({ event, db }) => {
   })
 })
 
-indexer.on('Governor:VoteCast', async ({ event, db }) => {
-  await recordVote(event, db, 'votes')
-})
+indexer.on('Governor:VoteCast', ({ event, db }) =>
+  recordVote(event, db, 'votes')
+)
