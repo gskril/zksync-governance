@@ -198,7 +198,7 @@ export function delegateMarkdown(
 
 /**
  * A ZIP's council vote and veto period. It passes unless delegates veto it,
- * once two council members vote for it.
+ * once enough council members vote for it.
  */
 function optimisticLines(p: EnhancedProposalWithVotes) {
   const out = [

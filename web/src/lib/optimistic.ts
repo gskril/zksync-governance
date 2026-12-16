@@ -1,7 +1,7 @@
 // Optimistic governance for protocol upgrades (ZIPs), since ZIP-21. Council
 // members vote on a ZIP on the Council Governor (`proposal.governor`). Once
-// two vote for it, it's queued, which opens a veto period on the Veto
-// Governor: it passes unless delegates veto it with enough ZK, or the ZKsync
+// enough vote for it (its quorum, two seats at launch), queueing it opens a
+// veto period on the Veto Governor: it passes unless delegates veto it with enough ZK, or the ZKsync
 // Foundation vetoes it. A Supermajority Governor vote can override a veto.
 import type { EnhancedProposal, Stage, Status } from 'indexer/types'
 import { ZkProtocolUpgradeVetoGovernor } from 'shared/contracts'
@@ -34,6 +34,22 @@ export function votingPeriod(
     }
   }
   return { start: proposal.startTimestamp, end: proposal.endTimestamp }
+}
+
+/**
+ * Whether the current vote ended before its deadline: the council's once
+ * enough members voted for it, the veto period with the Foundation's veto
+ */
+export function endedEarly(
+  proposal: Pick<
+    EnhancedProposal,
+    'stage' | 'status' | 'guardianVetoedAtTimestamp'
+  >
+) {
+  if (proposal.stage === 'council') return proposal.status === 'succeeded'
+  if (proposal.stage === 'veto')
+    return proposal.guardianVetoedAtTimestamp != null
+  return false
 }
 
 /** A status for people: the stage matters for `pending`, `active` and `succeeded` */

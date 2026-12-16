@@ -232,20 +232,35 @@ function OptimisticCardHeader() {
         <Typography className="text-sm text-zinc-500">
           {others.length > 0 &&
             `${others.map(([type, votes]) => `${seats(votes)} ${type}`).join(', ')}. `}
-          {proposal.stage === 'council'
-            ? `Voting ${proposal.status === 'pending' ? 'starts' : 'ends'} ${formatTimestamp(
-                proposal.status === 'pending'
-                  ? proposal.startTimestamp
-                  : proposal.endTimestamp,
-                { includeTime: true }
-              )}. Once two council members vote for it, delegates can veto it.`
-            : 'Passed. Delegates can veto it.'}
+          {councilText(proposal)}
         </Typography>
       </div>
 
       {proposal.stage === 'veto' && <VetoSection />}
     </CardHeader>
   )
+}
+
+/** Where the council's vote is, and what comes next */
+function councilText(proposal: Proposal) {
+  const at = (timestamp: string) =>
+    formatTimestamp(timestamp, { includeTime: true })
+  const next = 'Queueing it then opens a veto period for delegates.'
+  if (proposal.stage === 'veto') return 'Passed.'
+  switch (proposal.status) {
+    case 'pending':
+      return `Voting starts ${at(proposal.startTimestamp)}. It passes once members holding ${seats(proposal.quorum)} vote for it. ${next}`
+    case 'active':
+      return `Voting ends ${at(proposal.endTimestamp)}. It passes once members holding ${seats(proposal.quorum)} vote for it. ${next}`
+    case 'succeeded':
+      return `Passed. ${next}`
+    case 'defeated':
+      return `Didn't pass by ${at(proposal.endTimestamp)}.`
+    case 'canceled':
+      return 'Canceled by its proposer.'
+    default:
+      return ''
+  }
 }
 
 function VetoSection() {
@@ -273,7 +288,7 @@ function VetoSection() {
   } else if (proposal.status === 'vetoed' && proposal.vetoOverrideDuration) {
     const until = BigInt(end) + BigInt(proposal.vetoOverrideDuration)
     notes.push(
-      `A Supermajority Governor vote can override the veto until ${formatTimestamp(until.toString(), { includeTime: true })}.`
+      `Window for a Supermajority Governor vote to override the veto: until ${formatTimestamp(until.toString(), { includeTime: true })}.`
     )
   }
 
@@ -313,6 +328,7 @@ function VetoSection() {
           `Ends ${formatTimestamp(end, { includeTime: true })}. `}
         {proposal.status !== 'pending' &&
           proposal.status !== 'active' &&
+          !proposal.guardianVetoedAtTimestamp &&
           `Ended ${formatTimestamp(end, { includeTime: true })}.`}
         {(proposal.status === 'pending' || proposal.status === 'active') &&
           `It passes unless ${bigintToFormattedString(threshold)} ZK vetoes it${

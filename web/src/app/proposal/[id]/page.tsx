@@ -32,7 +32,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Typography } from '@/components/ui/typography'
 import { getProposal } from '@/lib/indexer'
-import { votingPeriod } from '@/lib/optimistic'
+import { endedEarly, votingPeriod } from '@/lib/optimistic'
 import { summarize } from '@/lib/summary'
 import { formatTimestamp, nameWithFallback } from '@/lib/utils'
 
@@ -99,18 +99,22 @@ export default async function Proposal(props: Props) {
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <ProposalStatus proposal={proposal} />
-              <Typography className="text-sm text-zinc-500">
-                {/* The status is as of the indexer response, not the clock,
-                  so the page can be cached */}
-                {/* A ZIP's council vote, or its veto period */}
-                {proposal.stage === 'veto' && 'Veto period: '}
-                {proposal.status === 'active' || proposal.status === 'pending'
-                  ? 'Ends'
-                  : 'Ended'}{' '}
-                {formatTimestamp(votingPeriod(proposal).end, {
-                  includeTime: true,
-                })}
-              </Typography>
+              {/* The status is as of the indexer response, not the clock,
+                so the page can be cached. A ZIP's vote can end before its
+                deadline: the council's once enough members vote for it, the
+                veto period with a veto by the ZKsync Foundation. */}
+              {!endedEarly(proposal) && (
+                <Typography className="text-sm text-zinc-500">
+                  {/* A ZIP's council vote, or its veto period */}
+                  {proposal.stage === 'veto' && 'Veto period: '}
+                  {proposal.status === 'active' || proposal.status === 'pending'
+                    ? 'Ends'
+                    : 'Ended'}{' '}
+                  {formatTimestamp(votingPeriod(proposal).end, {
+                    includeTime: true,
+                  })}
+                </Typography>
+              )}
             </div>
 
             <Typography as="h1">{proposal.title}</Typography>
