@@ -34,7 +34,6 @@ export async function revalidateProposal(hash: string) {
     eventName: ['VoteCast', 'ProposalQueued', 'ProposalExecuted'],
     logs: receipt.logs,
   }).filter((log) =>
-    // A ZIP's veto votes and queueing are on the Veto Governor, under its id
     [...GOVERNORS.keys(), ZkProtocolUpgradeVetoGovernor.address].some(
       (governor) => isAddressEqual(governor, log.address)
     )

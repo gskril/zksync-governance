@@ -63,6 +63,8 @@ export function proposalMarkdown(
 ) {
   const json = `${indexer}/proposals/${p.id}`
   const events = [
+    ['Vetoed by the ZKsync Foundation', p.guardianVetoedAtTimestamp],
+    ['Veto overridden', p.vetoOverriddenAtTimestamp],
     ['Queued', p.queuedAtTimestamp],
     ['Executed', p.executedAtTimestamp],
     ['Canceled', p.canceledAtTimestamp],
@@ -77,11 +79,14 @@ export function proposalMarkdown(
     `- Created: ${date(p.createdAtTimestamp)}`,
     ...(p.optimistic
       ? optimisticLines(p)
+      : [`- Voting: ${date(p.startTimestamp)} to ${date(p.endTimestamp)}`]),
+    ...events.flatMap(([event, at]) => (at ? `- ${event}: ${date(at)}` : [])),
+    ...(p.optimistic
+      ? p.overrides.map(
+          (o) =>
+            `- Override vote: ${cell(o.title)} (${o.status}), proposal ${o.id}`
+        )
       : [
-          `- Voting: ${date(p.startTimestamp)} to ${date(p.endTimestamp)}`,
-          ...events.flatMap(([event, at]) =>
-            at ? `- ${event}: ${date(at)}` : []
-          ),
           `- Votes: ${zk(p.forVotes)} for, ${zk(p.againstVotes)} against, ${zk(p.abstainVotes)} abstain (ZK)`,
           `- Quorum: ${zk(p.quorum)} ZK of for votes, ${p.quorumReached ? 'reached' : 'not reached'}`,
         ]),
@@ -196,37 +201,21 @@ export function delegateMarkdown(
   )
 }
 
-/**
- * A ZIP's council vote and veto period. It passes unless delegates veto it,
- * once enough council members vote for it.
- */
 function optimisticLines(p: EnhancedProposalWithVotes) {
-  const out = [
+  const lines = [
     '- Process: optimistic. Council members vote first, then it passes unless delegates veto it in the veto period. A Supermajority Governor vote can override a veto.',
     `- Council vote: ${date(p.startTimestamp)} to ${date(p.endTimestamp)}, ${seats(p.forVotes)} for of ${seats(p.quorum)} needed, ${seats(p.againstVotes)} against, ${seats(p.abstainVotes)} abstain`,
   ]
-  if (p.stage !== 'veto') return out
-
-  out.push(
+  if (p.stage !== 'veto') return lines
+  const extension =
+    p.vetoExtensionThreshold && !p.vetoExtended
+      ? `. ${zk(p.vetoExtensionThreshold)} ZK extends the veto period once`
+      : ''
+  return [
+    ...lines,
     `- Veto period: ${date(p.vetoStartTimestamp!)} to ${date(p.vetoEndTimestamp!)}${p.vetoExtended ? ' (extended)' : ''}`,
-    `- Vetoes: ${zk(p.vetoVotes ?? '0')} ZK of ${zk(p.vetoThreshold ?? '0')} ZK needed to veto${p.vetoExtensionThreshold && !p.vetoExtended ? `. ${zk(p.vetoExtensionThreshold)} ZK extends the veto period once` : ''}`
-  )
-  const events = [
-    ['Vetoed by the ZKsync Foundation', p.guardianVetoedAtTimestamp],
-    ['Veto overridden', p.vetoOverriddenAtTimestamp],
-    ['Queued', p.queuedAtTimestamp],
-    ['Executed', p.executedAtTimestamp],
-    ['Canceled', p.canceledAtTimestamp],
-  ] as const
-  out.push(
-    ...events.flatMap(([event, at]) => (at ? `- ${event}: ${date(at)}` : []))
-  )
-  for (const o of p.overrides) {
-    out.push(
-      `- Override vote: ${cell(o.title)} (${o.status}), proposal ${o.id}`
-    )
-  }
-  return out
+    `- Vetoes: ${zk(p.vetoVotes ?? '0')} ZK of ${zk(p.vetoThreshold!)} ZK needed to veto${extension}`,
+  ]
 }
 
 /** Long calldata (some is over 100 KB) is only useful decoded */

@@ -175,7 +175,6 @@ export default async function Delegate(props: DelegatePageProps) {
                       }
                       className="uppercase"
                     >
-                      {/* A delegate's vote on a ZIP is a veto */}
                       {proposal.optimistic
                         ? 'Veto'
                         : support === 0

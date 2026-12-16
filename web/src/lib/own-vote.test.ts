@@ -25,7 +25,7 @@ const proposal = {
   didntVote: [{ address: VOTER, votes: '100', delegate: null }],
 } as unknown as EnhancedProposalWithVotes
 
-function voteCastLog(address: string, proposalId: bigint): Log {
+function voteCastLog(address: string, proposalId: bigint, support = 1): Log {
   return {
     address,
     topics: encodeEventTopics({
@@ -40,7 +40,7 @@ function voteCastLog(address: string, proposalId: bigint): Log {
         { type: 'uint256' },
         { type: 'string' },
       ],
-      [proposalId, 1, BigInt(100), 'because']
+      [proposalId, support, BigInt(100), 'because']
     ),
     transactionHash: `0x${'11'.repeat(32)}`,
   } as unknown as Log
@@ -125,7 +125,11 @@ describe('withOwnVote on a ZIP', () => {
 
   test('adds a veto to the veto votes, not the council’s', () => {
     const vetoing = { ...zip, stage: 'veto' as const }
-    const vote = ownVoteFromReceipt([vetoLog(VETO, BigInt(7))], vetoing, VETO)!
+    const vote = ownVoteFromReceipt(
+      [voteCastLog(VETO, BigInt(7), 0)],
+      vetoing,
+      VETO
+    )!
     const shown = withOwnVote(vetoing, { vote })
     expect(shown.vetoVotes).toBe('100')
     expect(shown.againstVotes).toBe('0')
@@ -152,20 +156,3 @@ describe('withOwnVote on a ZIP', () => {
     ).toBeUndefined()
   })
 })
-
-/** A veto: a vote against */
-function vetoLog(address: string, proposalId: bigint): Log {
-  const log = voteCastLog(address, proposalId)
-  return {
-    ...log,
-    data: encodeAbiParameters(
-      [
-        { type: 'uint256' },
-        { type: 'uint8' },
-        { type: 'uint256' },
-        { type: 'string' },
-      ],
-      [proposalId, 0, BigInt(100), '']
-    ),
-  }
-}

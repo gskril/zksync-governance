@@ -16,7 +16,6 @@ type Props = {
   vote?: EnhancedProposalWithVotes['votes'][number]
   voter: Address
   weight: string
-  /** On a ZIP: a council member's vote (in seats), or a delegate's veto */
   kind?: 'council' | 'veto'
 }
 
@@ -54,7 +53,6 @@ export function ProposalVote({ vote, voter, weight, kind }: Props) {
             className="size-6 rounded-full object-cover"
           />
           {kind === 'council' ? (
-            // A member's Safe, not a delegate
             <a
               href={`https://explorer.zksync.io/address/${voter}`}
               target="_blank"

@@ -73,7 +73,7 @@ export function CreateProposalClient() {
     await switchChainAsync({ chainId: zksync.id })
     tx.mutate({
       address: governorContract as Address,
-      abi: ZkProtocolGovernor.abi, // The governors use the same ABI
+      abi: ZkProtocolGovernor.abi, // All 3 governors use the same ABI
       functionName: 'propose',
       args: [
         transactions.map((transaction) => transaction.target as Address), // targets

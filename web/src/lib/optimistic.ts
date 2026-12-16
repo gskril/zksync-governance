@@ -1,58 +1,39 @@
-// Optimistic governance for protocol upgrades (ZIPs), since ZIP-21. Council
-// members vote on a ZIP on the Council Governor (`proposal.governor`). Once
-// enough vote for it (its quorum, two seats at launch), queueing it opens a
-// veto period on the Veto Governor: it passes unless delegates veto it with enough ZK, or the ZKsync
-// Foundation vetoes it. A Supermajority Governor vote can override a veto.
+// ZIPs since ZIP-21: council members vote on the Council Governor
+// (`proposal.governor`), then queueing opens a veto period on the Veto Governor
 import type { EnhancedProposal, Stage, Status } from 'indexer/types'
 import { ZkProtocolUpgradeVetoGovernor } from 'shared/contracts'
 import type { Address } from 'viem'
 
-type Staged = Pick<EnhancedProposal, 'stage' | 'governor'>
+type P = Pick<
+  EnhancedProposal,
+  | 'stage'
+  | 'status'
+  | 'governor'
+  | 'startTimestamp'
+  | 'endTimestamp'
+  | 'vetoStartTimestamp'
+  | 'vetoEndTimestamp'
+  | 'guardianVetoedAtTimestamp'
+>
 
-/** The governor that takes votes on the proposal now, and queues it */
-export function activeGovernor(proposal: Staged): Address {
-  return proposal.stage === 'veto'
-    ? ZkProtocolUpgradeVetoGovernor.address
-    : proposal.governor
+/** Takes votes on the proposal now, and queues it */
+export function activeGovernor(p: Pick<P, 'stage' | 'governor'>): Address {
+  return p.stage === 'veto' ? ZkProtocolUpgradeVetoGovernor.address : p.governor
 }
 
-/** When the current vote (the council's, or the veto period) starts and ends */
-export function votingPeriod(
-  proposal: Pick<
-    EnhancedProposal,
-    | 'stage'
-    | 'startTimestamp'
-    | 'endTimestamp'
-    | 'vetoStartTimestamp'
-    | 'vetoEndTimestamp'
-  >
-) {
-  if (proposal.stage === 'veto') {
-    return {
-      start: proposal.vetoStartTimestamp!,
-      end: proposal.vetoEndTimestamp!,
-    }
+export function votingPeriod(p: P) {
+  return {
+    start: p.vetoStartTimestamp ?? p.startTimestamp,
+    end: p.vetoEndTimestamp ?? p.endTimestamp,
   }
-  return { start: proposal.startTimestamp, end: proposal.endTimestamp }
 }
 
-/**
- * Whether the current vote ended before its deadline: the council's once
- * enough members voted for it, the veto period with the Foundation's veto
- */
-export function endedEarly(
-  proposal: Pick<
-    EnhancedProposal,
-    'stage' | 'status' | 'guardianVetoedAtTimestamp'
-  >
-) {
-  if (proposal.stage === 'council') return proposal.status === 'succeeded'
-  if (proposal.stage === 'veto')
-    return proposal.guardianVetoedAtTimestamp != null
-  return false
+/** A council that passed before its deadline, or a Foundation veto */
+export function endedEarly(p: P) {
+  if (p.stage === 'council') return p.status === 'succeeded'
+  return p.stage === 'veto' && p.guardianVetoedAtTimestamp != null
 }
 
-/** A status for people: the stage matters for `pending`, `active` and `succeeded` */
 export function statusLabel({
   status,
   stage,
@@ -60,16 +41,12 @@ export function statusLabel({
   status: Status
   stage?: Stage
 }) {
-  if (stage === 'council') {
-    if (status === 'active') return 'Council vote'
-    if (status === 'succeeded') return 'Council passed'
-  }
+  if (stage === 'council' && status === 'active') return 'Council vote'
+  if (stage === 'council' && status === 'succeeded') return 'Council passed'
   if (stage === 'veto' && status === 'active') return 'Veto period'
-  if (status === 'succeeded') return 'Passed'
-  return status
+  return status === 'succeeded' ? 'Passed' : status
 }
 
-/** A council vote's weight, in seats (one per member) */
 export function seats(weight: string) {
   const n = Number(BigInt(weight) / BigInt(1e18))
   return `${n} ${n === 1 ? 'seat' : 'seats'}`

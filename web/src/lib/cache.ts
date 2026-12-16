@@ -61,11 +61,7 @@ export function proposalProfile(
   return 'live'
 }
 
-/**
- * Right after a ZIP's veto period ends, a veto in its last blocks may still be
- * indexing, and may have extended the period. Until 10 minutes after the
- * deadline, it's treated as still taking votes.
- */
+/** A last-minute veto may still be indexing, and may have extended the period */
 function isVetoSettling(p: { vetoEndTimestamp?: string | null }) {
   if (p.vetoEndTimestamp == null) return false
   return Date.now() / 1000 < Number(p.vetoEndTimestamp) + 600

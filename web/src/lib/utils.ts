@@ -125,17 +125,13 @@ export function parseVotes(votes: string | bigint): number {
 export const GOVERNORS = new Map<Address, string>([
   [ZkTokenGovernor.address, 'Token Governor'],
   [ZkGovOpsGovernor.address, 'GovOps Governor'],
-  // Protocol upgrades (ZIPs) since ZIP-21. See `optimistic.ts`.
   [ZkProtocolUpgradeCouncilGovernor.address, 'Protocol Upgrade Council'],
   [ZkSupermajorityGovernor.address, 'Supermajority Governor'],
   // Protocol upgrades before ZIP-21
   [ZkProtocolGovernor.address, 'Protocol Governor'],
 ])
 
-/**
- * Governors delegates propose to. Protocol upgrades are proposed by council
- * members, and the Protocol Governor can no longer execute them.
- */
+/** ZIPs are proposed by council members, and the Protocol Governor can no longer execute */
 export const PROPOSAL_GOVERNORS = new Map<Address, string>([
   [ZkTokenGovernor.address, 'Token Governor'],
   [ZkGovOpsGovernor.address, 'GovOps Governor'],

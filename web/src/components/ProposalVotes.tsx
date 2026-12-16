@@ -63,7 +63,6 @@ export function useOwnVote() {
 
 export function VotesCard() {
   const { proposal } = useOwnVote()
-  // On a ZIP, delegates' votes are vetoes
   const vetoes = proposal.optimistic
 
   return (
@@ -207,177 +206,137 @@ export function VotingCardHeader() {
   )
 }
 
-/** A ZIP: the council's vote, then the veto period */
 function OptimisticCardHeader() {
-  const { proposal } = useOwnVote()
-  const quorum = BigInt(proposal.quorum)
-  const forVotes = BigInt(proposal.forVotes)
-  const others = [
-    ['against', proposal.againstVotes],
-    ['abstain', proposal.abstainVotes],
-  ].filter(([, votes]) => BigInt(votes) > BigInt(0))
+  const { proposal: p } = useOwnVote()
+  const others = (['against', 'abstain'] as const)
+    .filter((type) => BigInt(p[`${type}Votes`]) > BigInt(0))
+    .map((type) => `${seats(p[`${type}Votes`])} ${type}. `)
 
   return (
     <CardHeader className="space-y-4">
       <div className="space-y-2">
         <CardTitle className="mb-4">Council vote</CardTitle>
-
-        <Bar progress={percent(forVotes, quorum)}>
-          <Typography className="font-medium">
-            {seats(proposal.forVotes)} for
-          </Typography>
-          <Typography>{seats(proposal.quorum)} to pass</Typography>
-        </Bar>
-
-        <Typography className="text-sm text-zinc-500">
-          {others.length > 0 &&
-            `${others.map(([type, votes]) => `${seats(votes)} ${type}`).join(', ')}. `}
-          {councilText(proposal)}
-        </Typography>
+        <Bar
+          progress={percent(p.forVotes, p.quorum)}
+          fill="bg-brand-freedom-blue"
+          left={`${seats(p.forVotes)} for`}
+          right={`${seats(p.quorum)} to pass`}
+        />
+        <Note>
+          {others}
+          {councilText(p)}
+        </Note>
       </div>
 
-      {proposal.stage === 'veto' && <VetoSection />}
+      {p.stage === 'veto' && <VetoSection />}
     </CardHeader>
   )
 }
 
-/** Where the council's vote is, and what comes next */
-function councilText(proposal: Proposal) {
-  const at = (timestamp: string) =>
-    formatTimestamp(timestamp, { includeTime: true })
-  const next = 'Queueing it then opens a veto period for delegates.'
-  if (proposal.stage === 'veto') return 'Passed.'
-  switch (proposal.status) {
-    case 'pending':
-      return `Voting starts ${at(proposal.startTimestamp)}. It passes once members holding ${seats(proposal.quorum)} vote for it. ${next}`
-    case 'active':
-      return `Voting ends ${at(proposal.endTimestamp)}. It passes once members holding ${seats(proposal.quorum)} vote for it. ${next}`
-    case 'succeeded':
-      return `Passed. ${next}`
-    case 'defeated':
-      return `Didn't pass by ${at(proposal.endTimestamp)}.`
-    case 'canceled':
-      return 'Canceled by its proposer.'
-    default:
-      return ''
-  }
+function councilText(p: Proposal) {
+  const at = (t: string) => formatTimestamp(t, { includeTime: true })
+  const rule = `It passes once members holding ${seats(p.quorum)} vote for it. Queueing it then opens a veto period for delegates.`
+  if (p.stage === 'veto') return 'Passed.'
+  if (p.status === 'pending')
+    return `Voting starts ${at(p.startTimestamp)}. ${rule}`
+  if (p.status === 'active') return `Voting ends ${at(p.endTimestamp)}. ${rule}`
+  if (p.status === 'succeeded') return `Passed. ${rule}`
+  if (p.status === 'defeated') return `Didn't pass by ${at(p.endTimestamp)}.`
+  if (p.status === 'canceled') return 'Canceled by its proposer.'
 }
 
 function VetoSection() {
-  const { proposal } = useOwnVote()
-  const vetoVotes = BigInt(proposal.vetoVotes ?? 0)
-  const threshold = BigInt(proposal.vetoThreshold ?? 0)
-  const extension = proposal.vetoExtensionThreshold
-  const end = proposal.vetoEndTimestamp!
-  const notes: React.ReactNode[] = []
+  const { proposal: p } = useOwnVote()
+  const at = (t: string | bigint) =>
+    formatTimestamp(t.toString(), { includeTime: true })
+  const zk = (votes: string | bigint) =>
+    bigintToFormattedString(votes, { millions: true })
+  const votes = BigInt(p.vetoVotes ?? 0)
+  const threshold = BigInt(p.vetoThreshold!)
+  const end = p.vetoEndTimestamp!
+  const extension = !p.vetoExtended && p.vetoExtensionThreshold
+  const open = p.status === 'pending' || p.status === 'active'
 
-  if (proposal.vetoExtended) {
-    notes.push(
-      'Veto votes reached the extension threshold, so the veto period was extended once.'
-    )
-  }
-  if (proposal.guardianVetoedAtTimestamp) {
-    notes.push(
-      `Vetoed by the ZKsync Foundation on ${formatTimestamp(proposal.guardianVetoedAtTimestamp)}.`
-    )
-  }
-  if (proposal.vetoOverriddenAtTimestamp) {
-    notes.push(
-      `The veto was overridden by a Supermajority Governor vote on ${formatTimestamp(proposal.vetoOverriddenAtTimestamp)}.`
-    )
-  } else if (proposal.status === 'vetoed' && proposal.vetoOverrideDuration) {
-    const until = BigInt(end) + BigInt(proposal.vetoOverrideDuration)
-    notes.push(
-      `Window for a Supermajority Governor vote to override the veto: until ${formatTimestamp(until.toString(), { includeTime: true })}.`
-    )
-  }
+  const notes = [
+    p.status === 'pending' && `Starts ${at(p.vetoStartTimestamp!)}.`,
+    !p.guardianVetoedAtTimestamp && `${open ? 'Ends' : 'Ended'} ${at(end)}.`,
+    open &&
+      `It passes unless ${zk(threshold)} ZK vetoes it${extension ? `, and ${zk(extension)} ZK of vetoes extend the period once` : ''}.`,
+    p.vetoExtended &&
+      'Vetoes reached the extension threshold, so the period was extended.',
+    p.guardianVetoedAtTimestamp &&
+      `Vetoed by the ZKsync Foundation on ${at(p.guardianVetoedAtTimestamp)}.`,
+    p.vetoOverriddenAtTimestamp
+      ? `Veto overridden by a Supermajority Governor vote on ${at(p.vetoOverriddenAtTimestamp)}.`
+      : p.status === 'vetoed' &&
+        `A Supermajority Governor vote can override the veto until ${at(BigInt(end) + BigInt(p.vetoOverrideDuration!))}.`,
+  ].filter(Boolean)
 
   return (
     <div className="space-y-2">
       <CardTitle className="mb-4">Veto period</CardTitle>
-
-      <div className="relative overflow-hidden rounded bg-zinc-50">
-        <div className="relative z-10 flex justify-between gap-2 p-2 text-sm leading-none">
-          <Typography className="font-medium">
-            {bigintToFormattedString(vetoVotes, { millions: true })} vetoed
-          </Typography>
-          <Typography>
-            {vetoVotes >= threshold
-              ? 'Veto threshold reached'
-              : `${bigintToFormattedString(threshold - vetoVotes, { millions: true })} to veto`}
-          </Typography>
-        </div>
-        <div
-          className="absolute left-0 top-0 z-0 h-full rounded bg-brand-red/20"
-          style={{ width: `${percent(vetoVotes, threshold)}%` }}
-        />
-        {extension && !proposal.vetoExtended && (
-          // Where veto votes extend the veto period
-          <div
-            className="absolute top-0 z-10 h-full border-l border-dashed border-zinc-400"
-            style={{ left: `${percent(BigInt(extension), threshold)}%` }}
-            title={`${bigintToFormattedString(extension)} ZK of vetoes extend the veto period`}
-          />
-        )}
-      </div>
-
-      <Typography className="text-sm text-zinc-500">
-        {proposal.status === 'pending' &&
-          `Starts ${formatTimestamp(proposal.vetoStartTimestamp!, { includeTime: true })}, ends ${formatTimestamp(end, { includeTime: true })}. `}
-        {proposal.status === 'active' &&
-          `Ends ${formatTimestamp(end, { includeTime: true })}. `}
-        {proposal.status !== 'pending' &&
-          proposal.status !== 'active' &&
-          !proposal.guardianVetoedAtTimestamp &&
-          `Ended ${formatTimestamp(end, { includeTime: true })}.`}
-        {(proposal.status === 'pending' || proposal.status === 'active') &&
-          `It passes unless ${bigintToFormattedString(threshold)} ZK vetoes it${
-            extension && !proposal.vetoExtended
-              ? `, and ${bigintToFormattedString(extension)} ZK of vetoes extend the period once`
-              : ''
-          }.`}
-      </Typography>
-
-      {notes.map((note, i) => (
-        <Typography key={i} className="text-sm text-zinc-500">
-          {note}
-        </Typography>
-      ))}
-
-      {proposal.overrides.map((override) => (
-        <Typography key={override.id} className="text-sm">
+      <Bar
+        progress={percent(votes, threshold)}
+        fill="bg-brand-red/20"
+        marker={extension ? percent(extension, threshold) : undefined}
+        left={`${zk(votes)} vetoed`}
+        right={
+          votes >= threshold
+            ? 'Veto threshold reached'
+            : `${zk(threshold - votes)} to veto`
+        }
+      />
+      <Note>{notes.join(' ')}</Note>
+      {p.overrides.map((o) => (
+        <Typography key={o.id} className="text-sm">
           <Link
-            href={`/proposal/${override.id}`}
+            href={`/proposal/${o.id}`}
             className="text-brand-primary underline"
           >
-            Override vote: {override.title}
+            Override vote: {o.title}
           </Link>{' '}
-          ({override.status})
+          ({o.status})
         </Typography>
       ))}
     </div>
   )
 }
 
-function Bar({
-  progress,
-  children,
-}: React.PropsWithChildren<{ progress: number }>) {
+function Bar(props: {
+  progress: number
+  fill: string
+  marker?: number
+  left: string
+  right: string
+}) {
   return (
     <div className="relative overflow-hidden rounded bg-zinc-50">
       <div className="relative z-10 flex justify-between gap-2 p-2 text-sm leading-none">
-        {children}
+        <Typography className="font-medium">{props.left}</Typography>
+        <Typography>{props.right}</Typography>
       </div>
       <div
-        className="absolute left-0 top-0 z-0 h-full rounded bg-brand-freedom-blue"
-        style={{ width: `${progress}%` }}
+        className={`absolute left-0 top-0 z-0 h-full rounded ${props.fill}`}
+        style={{ width: `${props.progress}%` }}
       />
+      {props.marker !== undefined && (
+        <div
+          className="absolute top-0 z-10 h-full border-l border-dashed border-zinc-400"
+          style={{ left: `${props.marker}%` }}
+        />
+      )}
     </div>
   )
 }
 
-/** `part` as a percentage of `whole`, at most 100 */
-function percent(part: bigint, whole: bigint) {
-  if (whole === BigInt(0)) return 0
-  return Math.min(100, Number((part * BigInt(10_000)) / whole) / 100)
+const Note = ({ children }: React.PropsWithChildren) => (
+  <Typography className="text-sm text-zinc-500">{children}</Typography>
+)
+
+function percent(part: string | bigint, whole: string | bigint) {
+  if (BigInt(whole) === BigInt(0)) return 0
+  return Math.min(
+    100,
+    Number((BigInt(part) * BigInt(10_000)) / BigInt(whole)) / 100
+  )
 }

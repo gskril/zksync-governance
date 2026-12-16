@@ -38,7 +38,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { revalidateProposal } from '@/lib/actions'
 import { activeGovernor, seats, votingPeriod } from '@/lib/optimistic'
 import { ownVoteFromReceipt } from '@/lib/own-vote'
-import { bigintToFormattedString, formatTimestamp } from '@/lib/utils'
+import { bigintToFormattedString } from '@/lib/utils'
 import { refreshAfter } from '@/lib/wait-for-indexer'
 
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
@@ -55,16 +55,10 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   const ownVote = useOwnVote()
   const router = useRouter()
 
-  // A ZIP's council members vote with council seats, and delegates can only
-  // veto it (vote against), on the Veto Governor. All governors share the
-  // voting functions.
   const { stage } = proposal
+  const action = stage === 'veto' ? 'Veto' : 'Vote'
   const governor = activeGovernor(proposal)
   const snapshot = BigInt(votingPeriod(proposal).start)
-  const amount = (votes: bigint | string) =>
-    stage === 'council'
-      ? seats(votes.toString())
-      : `${bigintToFormattedString(votes)} $ZK`
 
   const multicall = useReadContracts({
     contracts: [
@@ -119,7 +113,6 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const formData = new FormData(e.target as HTMLFormElement)
-    // A veto is a vote against
     const choice = stage === 'veto' ? 0 : Number(formData.get('choice'))
     const reason = formData.get('reason') as string
 
@@ -149,13 +142,13 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   if (!address) {
     return (
       <Button variant="primary" className="font-bold" disabled>
-        {stage === 'veto' ? 'Connect to Veto' : 'Connect to Vote'}
+        Connect to {action}
       </Button>
     )
   }
 
-  const action = stage === 'veto' ? 'Veto' : 'Vote'
-  const submitLabel = `${action} with ${amount(votingPower ?? BigInt(0))}`
+  const power = votingPower ?? BigInt(0)
+  const submitLabel = `${action} with ${stage === 'council' ? seats(power.toString()) : `${bigintToFormattedString(power)} $ZK`}`
 
   return (
     <Dialog>
@@ -172,9 +165,7 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
           }}
         >
           {hasVoted === true
-            ? stage === 'veto'
-              ? 'Already Vetoed'
-              : 'Already Voted'
+            ? `Already ${action === 'Veto' ? 'Vetoed' : 'Voted'}`
             : currentChainId !== zksync.id
               ? 'Switch chains'
               : submitLabel}
@@ -185,26 +176,15 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <DialogHeader>
             <DialogTitle className="text-2xl font-semibold">
-              {stage === 'veto' ? 'Veto Onchain' : 'Vote Onchain'}
+              {action} Onchain
             </DialogTitle>
 
             <DialogDescription className="text-base">
-              {stage === 'veto' && (
-                <>
-                  This protocol upgrade passes unless{' '}
-                  {bigintToFormattedString(proposal.vetoThreshold ?? '0')} ZK
-                  vetoes it by{' '}
-                  {formatTimestamp(proposal.vetoEndTimestamp!, {
-                    includeTime: true,
-                  })}
-                  .{' '}
-                </>
-              )}
               Once submitted, your vote cannot be changed.
             </DialogDescription>
           </DialogHeader>
 
-          {/* Select choice. A veto has only one. */}
+          {/* Select choice */}
           <div className="space-y-4">
             {stage !== 'veto' && (
               <RadioGroup defaultValue="1" name="choice" disabled={!!tx.data}>
@@ -258,7 +238,7 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
                   variant="primary"
                   className="font-bold"
                   isLoading={tx.isPending || receipt.isLoading}
-                  disabled={votingPower === BigInt(0)}
+                  disabled={!votingPower}
                 >
                   {submitLabel}
                 </Button>

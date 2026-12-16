@@ -100,12 +100,9 @@ export default async function Proposal(props: Props) {
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <ProposalStatus proposal={proposal} />
               {/* The status is as of the indexer response, not the clock,
-                so the page can be cached. A ZIP's vote can end before its
-                deadline: the council's once enough members vote for it, the
-                veto period with a veto by the ZKsync Foundation. */}
+                so the page can be cached */}
               {!endedEarly(proposal) && (
                 <Typography className="text-sm text-zinc-500">
-                  {/* A ZIP's council vote, or its veto period */}
                   {proposal.stage === 'veto' && 'Veto period: '}
                   {proposal.status === 'active' || proposal.status === 'pending'
                     ? 'Ends'
@@ -139,7 +136,6 @@ export default async function Proposal(props: Props) {
                     className="font-semibold hover:underline"
                   >
                     {nameWithFallback(
-                      // A ZIP's proposer is a council member
                       councilMemberNames[proposal.proposer],
                       proposal.proposer
                     )}

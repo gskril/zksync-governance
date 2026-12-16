@@ -34,10 +34,8 @@ const TOTALS = ['againstVotes', 'forVotes', 'abstainVotes'] as const
 export function ownVoteFromReceipt(
   logs: Log[],
   proposal: Pick<Proposal, 'id'>,
-  /** The governor voted on: a ZIP's council and veto votes share its id */
   governor: Address
 ): OwnVote | undefined {
-  // Every governor's `VoteCast` has the same signature
   const event = parseEventLogs({
     abi: ZkTokenGovernor.abi,
     eventName: 'VoteCast',
@@ -72,6 +70,12 @@ export function withOwnVote(
   if (state.indexedAfter && state.indexedAfter !== proposal) return proposal
 
   const { vote } = state
+  const veto = isAddressEqual(
+    vote.governor,
+    ZkProtocolUpgradeVetoGovernor.address
+  )
+  const total = veto ? 'vetoVotes' : TOTALS[vote.support]
+  if (!total) return proposal
   const row = {
     ...vote,
     id: vote.transaction,
@@ -79,39 +83,16 @@ export function withOwnVote(
     proposalStartTimestamp: proposal.startTimestamp,
     timestamp: '0',
   }
-
-  // A council member's vote on a ZIP
-  if (proposal.optimistic && isAddressEqual(vote.governor, proposal.governor)) {
-    const total = TOTALS[vote.support]
-    if (!total) return proposal
-    return {
-      ...proposal,
-      [total]: (BigInt(proposal[total]) + BigInt(vote.weight)).toString(),
-      councilVotes: [...proposal.councilVotes, row],
-    }
-  }
-
-  const didntVote = proposal.didntVote.filter(
-    (account) => account.address.toLowerCase() !== vote.voter
-  )
-
-  // A delegate's veto of a ZIP
-  if (isAddressEqual(vote.governor, ZkProtocolUpgradeVetoGovernor.address)) {
-    const vetoVotes = BigInt(proposal.vetoVotes ?? 0) + BigInt(vote.weight)
-    return {
-      ...proposal,
-      vetoVotes: vetoVotes.toString(),
-      votes: [row, ...proposal.votes],
-      didntVote,
-    }
-  }
-
-  const total = TOTALS[vote.support]
-  if (!total) return proposal
   return {
     ...proposal,
-    [total]: (BigInt(proposal[total]) + BigInt(vote.weight)).toString(),
-    votes: [row, ...proposal.votes],
-    didntVote,
+    [total]: (BigInt(proposal[total] ?? 0) + BigInt(vote.weight)).toString(),
+    ...(proposal.optimistic && !veto
+      ? { councilVotes: [...proposal.councilVotes, row] }
+      : {
+          votes: [row, ...proposal.votes],
+          didntVote: proposal.didntVote.filter(
+            (account) => account.address.toLowerCase() !== vote.voter
+          ),
+        }),
   }
 }

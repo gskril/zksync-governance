@@ -125,12 +125,10 @@ export function ProposalsClient({ proposals: allProposals }: Props) {
 
                 <TableCell className="hidden text-right lg:table-cell">
                   {proposal.stage === 'council' ? (
-                    // A ZIP in its council vote
                     <span className="block text-sm">
                       {seats(proposal.forVotes)} for
                     </span>
                   ) : proposal.stage === 'veto' ? (
-                    // A ZIP in its veto period
                     <>
                       <span className="block pb-1">
                         {bigintToFormattedString(proposal.vetoVotes ?? '0')}
@@ -166,7 +164,6 @@ export function ProposalsClient({ proposals: allProposals }: Props) {
                   )}
                 </TableCell>
                 <TableCell className="lg:table-cell hidden">
-                  {/* Only council members vote on a ZIP before its veto period */}
                   {proposal.status === 'active' &&
                   proposal.stage !== 'council' ? (
                     <Link

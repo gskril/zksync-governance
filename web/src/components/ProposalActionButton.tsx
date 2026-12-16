@@ -35,9 +35,7 @@ export function ProposalActionButton({ proposal, action }: Props) {
   })
   const switchChain = useSwitchChain()
 
-  // A ZIP is queued on the Council Governor once the council passes it, which
-  // starts the veto period, then on the Veto Governor once that passes. It's
-  // executed on the Council Governor.
+  // A ZIP is executed through the Council Governor at every stage
   const data = {
     address: action === 'queue' ? activeGovernor(proposal) : proposal.governor,
     abi: GovernorContract.abi,
