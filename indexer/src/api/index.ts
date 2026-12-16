@@ -54,8 +54,13 @@ const DEFEAT_SETTLE_SECONDS = 60 * 60
  * A voter should see their vote as soon as the indexer has it, so a proposal taking votes is never
  * cached. Finished ones can't change. Others refresh every 10 s: they can still be queued or executed.
  */
-function proposalCache(prop: { status: Status; endTimestamp: string }) {
+function proposalCache(prop: {
+  status: Status
+  endTimestamp: string
+  vetoEndTimestamp: string | null
+}) {
   if (VOTING.includes(prop.status)) return CACHE.none
+  if (isVetoSettling(prop)) return CACHE.none
   if (prop.status === 'executed' || prop.status === 'canceled')
     return CACHE.final
   if (prop.status === 'defeated') {
@@ -63,6 +68,17 @@ function proposalCache(prop: { status: Status; endTimestamp: string }) {
     if (Date.now() / 1000 > settledAt) return CACHE.final
   }
   return CACHE.data
+}
+
+/**
+ * Right after a ZIP's veto period ends, a veto in its last blocks may still be indexing, and may have
+ * extended the period. Until this long after the deadline, its page is treated as still taking votes.
+ */
+const VETO_SETTLE_SECONDS = 10 * 60
+
+function isVetoSettling(prop: { vetoEndTimestamp: string | null }) {
+  if (prop.vetoEndTimestamp == null) return false
+  return Date.now() / 1000 < Number(prop.vetoEndTimestamp) + VETO_SETTLE_SECONDS
 }
 
 function cacheFor(status: number) {

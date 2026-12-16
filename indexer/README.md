@@ -15,7 +15,7 @@ Protocol upgrades (ZIPs) use optimistic governance since ZIP-21: council members
 
 Data endpoints return 503 until the first sync reaches the chain head.
 
-The web app calls the API from the browser too, so every response allows any origin (CORS). Data responses are cached by Railway's CDN for 10 seconds (`s-maxage=10`), and served stale for up to 10 minutes if the indexer errors. A proposal that's pending or active is never cached, so a voter sees their vote as soon as it's indexed. Executed and canceled proposals, and defeated ones whose vote ended over an hour ago, are cached for an hour. 400s and 404s are cached for 10 seconds. Health checks, the 503 and errors are never cached.
+The web app calls the API from the browser too, so every response allows any origin (CORS). Data responses are cached by Railway's CDN for 10 seconds (`s-maxage=10`), and served stale for up to 10 minutes if the indexer errors. A proposal that's pending or active is never cached, so a voter sees their vote as soon as it's indexed. Neither is a ZIP in the 10 minutes after its veto period ends, while a last-minute veto (which can extend the period) may still be indexing. Executed and canceled proposals, and defeated ones whose vote ended over an hour ago, are cached for an hour. 400s and 404s are cached for 10 seconds. Health checks, the 503 and errors are never cached.
 
 ## Layout
 

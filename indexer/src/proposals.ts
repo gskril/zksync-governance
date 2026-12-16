@@ -33,6 +33,15 @@ export async function createProposal(
   }
 ) {
   const { args } = event
+  // Ids hash the actions and description, not the governor. If a council member resubmits an old
+  // Protocol Governor proposal word for word, the newer proposal replaces it rather than halting
+  // the indexer on a duplicate key.
+  if (await db.find('proposal', { id: args.proposalId })) {
+    console.warn(
+      `Proposal ${args.proposalId} on ${event.log.address} replaces an earlier one with the same id`
+    )
+    await db.delete('proposal', { id: args.proposalId })
+  }
   await db.insert('proposal', {
     id: args.proposalId,
     title: getTitle(args.description),
