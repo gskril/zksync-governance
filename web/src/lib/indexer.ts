@@ -13,7 +13,7 @@ import type {
   GetDelegatesResponse,
   GetMintersResponse,
 } from 'indexer/types'
-import { getPropStatus } from 'indexer/utils'
+import { getPropStage, getPropStatus } from 'indexer/utils'
 import { cacheLife, cacheTag } from 'next/cache'
 import { type Address, isAddress } from 'viem'
 
@@ -108,7 +108,11 @@ export async function getDelegate(address: Address) {
     ...delegate,
     voteCasts: delegate.voteCasts.map((vote) => ({
       ...vote,
-      proposal: { ...vote.proposal, status: getPropStatus(vote.proposal) },
+      proposal: {
+        ...vote.proposal,
+        status: getPropStatus(vote.proposal),
+        stage: getPropStage(vote.proposal),
+      },
     })),
   }
 }

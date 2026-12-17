@@ -1,7 +1,10 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from 'bun:test'
 import type { EnhancedProposalWithVotes } from 'indexer/types'
-import { ZkTokenGovernor } from 'shared/contracts'
+import {
+  ZkProtocolUpgradeVetoGovernor,
+  ZkTokenGovernor,
+} from 'shared/contracts'
 import { type Log, encodeAbiParameters, encodeEventTopics } from 'viem'
 
 import { ownVoteFromReceipt, withOwnVote } from './own-vote'
@@ -12,6 +15,8 @@ const VOTER = '0x00000000000000000000000000000000000000bb'
 const proposal = {
   id: '7',
   governor: GOVERNOR,
+  optimistic: false,
+  stage: null,
   forVotes: '1000',
   againstVotes: '0',
   abstainVotes: '0',
@@ -20,7 +25,7 @@ const proposal = {
   didntVote: [{ address: VOTER, votes: '100', delegate: null }],
 } as unknown as EnhancedProposalWithVotes
 
-function voteCastLog(address: string, proposalId: bigint): Log {
+function voteCastLog(address: string, proposalId: bigint, support = 1): Log {
   return {
     address,
     topics: encodeEventTopics({
@@ -35,7 +40,7 @@ function voteCastLog(address: string, proposalId: bigint): Log {
         { type: 'uint256' },
         { type: 'string' },
       ],
-      [proposalId, 1, BigInt(100), 'because']
+      [proposalId, support, BigInt(100), 'because']
     ),
     transactionHash: `0x${'11'.repeat(32)}`,
   } as unknown as Log
@@ -44,7 +49,7 @@ function voteCastLog(address: string, proposalId: bigint): Log {
 describe('ownVoteFromReceipt', () => {
   test('reads the vote from the governor’s VoteCast log', () => {
     expect(
-      ownVoteFromReceipt([voteCastLog(GOVERNOR, BigInt(7))], proposal)
+      ownVoteFromReceipt([voteCastLog(GOVERNOR, BigInt(7))], proposal, GOVERNOR)
     ).toMatchObject({
       voter: VOTER,
       support: 1,
@@ -56,16 +61,20 @@ describe('ownVoteFromReceipt', () => {
   test('ignores other governors and proposals', () => {
     const other = '0x00000000000000000000000000000000000000cc'
     expect(
-      ownVoteFromReceipt([voteCastLog(other, BigInt(7))], proposal)
+      ownVoteFromReceipt([voteCastLog(other, BigInt(7))], proposal, GOVERNOR)
     ).toBeUndefined()
     expect(
-      ownVoteFromReceipt([voteCastLog(GOVERNOR, BigInt(8))], proposal)
+      ownVoteFromReceipt([voteCastLog(GOVERNOR, BigInt(8))], proposal, GOVERNOR)
     ).toBeUndefined()
   })
 })
 
 describe('withOwnVote', () => {
-  const vote = ownVoteFromReceipt([voteCastLog(GOVERNOR, BigInt(7))], proposal)!
+  const vote = ownVoteFromReceipt(
+    [voteCastLog(GOVERNOR, BigInt(7))],
+    proposal,
+    GOVERNOR
+  )!
 
   test('counts the vote until the indexer has it', () => {
     const shown = withOwnVote(proposal, { vote })
@@ -99,5 +108,27 @@ describe('withOwnVote', () => {
     // Reloaded data from before the indexer had the vote can't include it
     const reloaded = { ...proposal }
     expect(withOwnVote(reloaded, { vote }).forVotes).toBe('1100')
+  })
+})
+
+describe('withOwnVote on a ZIP', () => {
+  test('adds a veto to the veto votes, not the against votes', () => {
+    const VETO = ZkProtocolUpgradeVetoGovernor.address
+    const zip = {
+      ...proposal,
+      optimistic: true,
+      stage: 'veto',
+      vetoVotes: '0',
+    } as unknown as EnhancedProposalWithVotes
+    const vote = ownVoteFromReceipt(
+      [voteCastLog(VETO, BigInt(7), 0)],
+      zip,
+      VETO
+    )!
+    const shown = withOwnVote(zip, { vote })
+    expect(shown.vetoVotes).toBe('100')
+    expect(shown.againstVotes).toBe('0')
+    expect(shown.votes[0].voter).toBe(VOTER)
+    expect(shown.didntVote).toEqual([])
   })
 })

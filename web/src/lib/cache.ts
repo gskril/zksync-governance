@@ -45,12 +45,26 @@ function isFinal(p: { status: Status; endTimestamp: string }) {
  * cached, so a voter sees their vote right away.
  */
 export function proposalProfile(
-  proposal: { status: Status; endTimestamp: string } | null | undefined
+  proposal:
+    | {
+        status: Status
+        endTimestamp: string
+        vetoEndTimestamp?: string | null
+      }
+    | null
+    | undefined
 ): CacheProfile {
   if (!proposal) return 'retry'
   if (isFinal(proposal)) return 'final'
   if (VOTING.includes(proposal.status)) return 'none'
+  if (isVetoSettling(proposal)) return 'none'
   return 'live'
+}
+
+/** A last-minute veto may still be indexing, and may have extended the period */
+function isVetoSettling(p: { vetoEndTimestamp?: string | null }) {
+  if (p.vetoEndTimestamp == null) return false
+  return Date.now() / 1000 < Number(p.vetoEndTimestamp) + 600
 }
 
 /**

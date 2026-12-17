@@ -1,18 +1,19 @@
-import type { Status } from 'indexer/types'
+import type { Stage, Status } from 'indexer/types'
 
+import { statusLabel } from '@/lib/optimistic'
 import { cn } from '@/lib/utils'
 
 import { Badge, BadgeProps } from './ui/badge'
 
 type Props = {
-  proposal: { status: Status }
+  proposal: { status: Status; stage?: Stage }
 } & React.HTMLAttributes<HTMLDivElement>
 
 export function ProposalStatus({ proposal, className }: Props) {
   let variant: BadgeProps['variant'] = 'primary'
 
   const successBadge: Status[] = ['succeeded', 'queued', 'executed']
-  const failedBadge: Status[] = ['defeated']
+  const failedBadge: Status[] = ['defeated', 'vetoed']
 
   if (successBadge.includes(proposal.status)) {
     variant = 'success'
@@ -26,9 +27,7 @@ export function ProposalStatus({ proposal, className }: Props) {
 
   return (
     <Badge variant={variant} className={cn('w-fit', className)}>
-      {proposal.status === 'succeeded'
-        ? 'PASSED'
-        : proposal.status.toUpperCase()}
+      {statusLabel(proposal).toUpperCase()}
     </Badge>
   )
 }

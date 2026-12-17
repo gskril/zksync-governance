@@ -1,15 +1,18 @@
 // A vote shown on the proposal page as soon as its transaction confirms,
 // before the indexer has it
 import type { EnhancedProposalWithVotes } from 'indexer/types'
-import { ZkTokenGovernor } from 'shared/contracts'
-import { type Log, isAddressEqual, parseEventLogs } from 'viem'
+import {
+  ZkProtocolUpgradeVetoGovernor,
+  ZkTokenGovernor,
+} from 'shared/contracts'
+import { type Address, type Log, isAddressEqual, parseEventLogs } from 'viem'
 
 type Proposal = EnhancedProposalWithVotes
 type Vote = Proposal['votes'][number]
 
 export type OwnVote = Pick<
   Vote,
-  'voter' | 'support' | 'weight' | 'reason' | 'transaction'
+  'voter' | 'support' | 'weight' | 'reason' | 'transaction' | 'governor'
 >
 
 /**
@@ -30,7 +33,8 @@ const TOTALS = ['againstVotes', 'forVotes', 'abstainVotes'] as const
  */
 export function ownVoteFromReceipt(
   logs: Log[],
-  proposal: Pick<Proposal, 'governor' | 'id'>
+  proposal: Pick<Proposal, 'id'>,
+  governor: Address
 ): OwnVote | undefined {
   const event = parseEventLogs({
     abi: ZkTokenGovernor.abi,
@@ -38,12 +42,13 @@ export function ownVoteFromReceipt(
     logs,
   }).find(
     (log) =>
-      isAddressEqual(log.address, proposal.governor) &&
+      isAddressEqual(log.address, governor) &&
       log.args.proposalId === BigInt(proposal.id)
   )
   if (!event) return
 
   return {
+    governor: event.address.toLowerCase() as Vote['governor'],
     voter: event.args.voter.toLowerCase() as Vote['voter'],
     support: event.args.support,
     weight: event.args.weight.toString(),
@@ -65,24 +70,29 @@ export function withOwnVote(
   if (state.indexedAfter && state.indexedAfter !== proposal) return proposal
 
   const { vote } = state
-  const total = TOTALS[vote.support]
+  const veto = isAddressEqual(
+    vote.governor,
+    ZkProtocolUpgradeVetoGovernor.address
+  )
+  const total = veto ? 'vetoVotes' : TOTALS[vote.support]
   if (!total) return proposal
+  const row = {
+    ...vote,
+    id: vote.transaction,
+    proposalId: proposal.id,
+    proposalStartTimestamp: proposal.startTimestamp,
+    timestamp: '0',
+  }
   return {
     ...proposal,
-    [total]: (BigInt(proposal[total]) + BigInt(vote.weight)).toString(),
-    votes: [
-      {
-        ...vote,
-        id: vote.transaction,
-        governor: proposal.governor,
-        proposalId: proposal.id,
-        proposalStartTimestamp: proposal.startTimestamp,
-        timestamp: '0',
-      },
-      ...proposal.votes,
-    ],
-    didntVote: proposal.didntVote.filter(
-      (account) => account.address.toLowerCase() !== vote.voter
-    ),
+    [total]: (BigInt(proposal[total] ?? 0) + BigInt(vote.weight)).toString(),
+    ...(proposal.optimistic && !veto
+      ? { councilVotes: [...proposal.councilVotes, row] }
+      : {
+          votes: [row, ...proposal.votes],
+          didntVote: proposal.didntVote.filter(
+            (account) => account.address.toLowerCase() !== vote.voter
+          ),
+        }),
   }
 }

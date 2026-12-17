@@ -4,11 +4,14 @@ import { EnhancedProposal } from 'indexer/types'
 import { CircleAlert } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
-import { ZkTokenGovernor as GovernorContract, ZkToken } from 'shared/contracts'
+import {
+  ZkTokenGovernor as GovernorContract,
+  ZkProtocolUpgradeCouncilToken,
+  ZkToken,
+} from 'shared/contracts'
 import {
   useChainId,
   useConnection,
-  useReadContract,
   useReadContracts,
   useSwitchChain,
   useWaitForTransactionReceipt,
@@ -32,6 +35,7 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
 import { revalidateProposal } from '@/lib/actions'
+import { activeGovernor, seats, votingPeriod } from '@/lib/optimistic'
 import { ownVoteFromReceipt } from '@/lib/own-vote'
 import { bigintToFormattedString } from '@/lib/utils'
 import { refreshAfter } from '@/lib/wait-for-indexer'
@@ -50,19 +54,28 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   const ownVote = useOwnVote()
   const router = useRouter()
 
+  const { stage } = proposal
+  const action = stage === 'veto' ? 'Veto' : 'Vote'
+  const governor = activeGovernor(proposal)
+  const snapshot = BigInt(votingPeriod(proposal).start)
+
   const multicall = useReadContracts({
     contracts: [
       {
-        address: proposal.governor,
+        address: governor,
         abi: GovernorContract.abi,
         functionName: 'hasVoted',
         // @ts-expect-error: the query is not run until the address and blockNumber are known
         args: [BigInt(proposal.id), address],
       },
       {
-        ...ZkToken,
+        abi: ZkToken.abi,
+        address:
+          stage === 'council'
+            ? ZkProtocolUpgradeCouncilToken.address
+            : ZkToken.address,
         functionName: 'getPastVotes',
-        args: address ? [address, BigInt(proposal.startTimestamp)] : undefined,
+        args: address ? [address, snapshot] : undefined,
       },
     ],
     query: {
@@ -78,7 +91,7 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
     multicall.refetch()
 
     // Count the vote on the page now, as the governor recorded it
-    const vote = ownVoteFromReceipt(receipt.data.logs, proposal)
+    const vote = ownVoteFromReceipt(receipt.data.logs, proposal, governor)
     if (vote) ownVote.show(vote)
 
     // Then load the page again. If the indexer didn't catch up in time, the
@@ -91,20 +104,15 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
     )
   }, [receipt.data])
 
-  // Early return if proposal.id is not available
-  if (!proposal?.id) {
-    return <Button variant="primary" disabled isLoading />
-  }
-
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const formData = new FormData(e.target as HTMLFormElement)
-    const choice = Number(formData.get('choice') as string)
+    const choice = stage === 'veto' ? 0 : Number(formData.get('choice'))
     const reason = formData.get('reason') as string
 
     if (reason) {
       tx.mutate({
-        address: proposal.governor,
+        address: governor,
         abi: GovernorContract.abi,
         functionName: 'castVoteWithReason',
         args: [BigInt(proposal.id), choice, reason],
@@ -112,7 +120,7 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
       })
     } else {
       tx.mutate({
-        address: proposal.governor,
+        address: governor,
         abi: GovernorContract.abi,
         functionName: 'castVote',
         args: [BigInt(proposal.id), choice],
@@ -128,10 +136,13 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
   if (!address) {
     return (
       <Button variant="primary" className="font-bold" disabled>
-        Connect to Vote
+        Connect to {action}
       </Button>
     )
   }
+
+  const power = votingPower ?? BigInt(0)
+  const submitLabel = `${action} with ${stage === 'council' ? seats(power.toString()) : `${bigintToFormattedString(power)} $ZK`}`
 
   return (
     <Dialog>
@@ -148,10 +159,10 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
           }}
         >
           {hasVoted === true
-            ? 'Already Voted'
+            ? `Already ${action === 'Veto' ? 'Vetoed' : 'Voted'}`
             : currentChainId !== zksync.id
               ? 'Switch chains'
-              : `Vote with ${bigintToFormattedString(votingPower ?? '0')} $ZK`}
+              : submitLabel}
         </Button>
       </DialogTrigger>
 
@@ -159,7 +170,7 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <DialogHeader>
             <DialogTitle className="text-2xl font-semibold">
-              Vote Onchain
+              {action} Onchain
             </DialogTitle>
 
             <DialogDescription className="text-base">
@@ -169,11 +180,13 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
 
           {/* Select choice */}
           <div className="space-y-4">
-            <RadioGroup defaultValue="1" name="choice" disabled={!!tx.data}>
-              <VoteRadioGroupItem id="1" label="For" />
-              <VoteRadioGroupItem id="0" label="Against" />
-              <VoteRadioGroupItem id="2" label="Abstain" />
-            </RadioGroup>
+            {stage !== 'veto' && (
+              <RadioGroup defaultValue="1" name="choice" disabled={!!tx.data}>
+                <VoteRadioGroupItem id="1" label="For" />
+                <VoteRadioGroupItem id="0" label="Against" />
+                <VoteRadioGroupItem id="2" label="Abstain" />
+              </RadioGroup>
+            )}
 
             <div className="space-y-0.5">
               <div className="flex items-center justify-between gap-4">
@@ -194,7 +207,9 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
               <CircleAlert />
               <AlertTitle>Unable to vote</AlertTitle>
               <AlertDescription>
-                You currently have 0 voting power.
+                {stage === 'council'
+                  ? 'Only council members can vote on this proposal before its veto period.'
+                  : 'You currently have 0 voting power.'}
               </AlertDescription>
             </Alert>
           )}
@@ -217,9 +232,9 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
                   variant="primary"
                   className="font-bold"
                   isLoading={tx.isPending || receipt.isLoading}
-                  disabled={votingPower === BigInt(0)}
+                  disabled={!votingPower}
                 >
-                  Vote with {bigintToFormattedString(votingPower ?? '0')} $ZK
+                  {submitLabel}
                 </Button>
               )}
             </div>

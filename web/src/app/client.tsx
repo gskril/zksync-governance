@@ -24,6 +24,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Typography } from '@/components/ui/typography'
+import { seats } from '@/lib/optimistic'
 import {
   GOVERNORS,
   bigintToFormattedString,
@@ -123,26 +124,48 @@ export function ProposalsClient({ proposals: allProposals }: Props) {
                 </TableCell>
 
                 <TableCell className="hidden text-right lg:table-cell">
-                  <span className="block pb-1">
-                    {bigintToFormattedString(getTotalVotes(proposal))}
-                  </span>
+                  {proposal.stage === 'council' ? (
+                    <span className="block text-sm">
+                      {seats(proposal.forVotes)} for
+                    </span>
+                  ) : proposal.stage === 'veto' ? (
+                    <>
+                      <span className="block pb-1">
+                        {bigintToFormattedString(proposal.vetoVotes ?? '0')}
+                      </span>
+                      <span className="block text-xs font-semibold leading-none text-brand-red">
+                        vetoed
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="block pb-1">
+                        {bigintToFormattedString(getTotalVotes(proposal))}
+                      </span>
 
-                  <div className="flex items-center gap-1 text-xs font-semibold leading-none justify-end">
-                    <span className="text-brand-green">
-                      {getPercentageOfTotalVotes(proposal.forVotes, proposal)}%
-                    </span>
-                    <span className="text-zinc-200">|</span>
-                    <span className="text-brand-red">
-                      {getPercentageOfTotalVotes(
-                        proposal.againstVotes,
-                        proposal
-                      )}
-                      %
-                    </span>
-                  </div>
+                      <div className="flex items-center gap-1 text-xs font-semibold leading-none justify-end">
+                        <span className="text-brand-green">
+                          {getPercentageOfTotalVotes(
+                            proposal.forVotes,
+                            proposal
+                          )}
+                          %
+                        </span>
+                        <span className="text-zinc-200">|</span>
+                        <span className="text-brand-red">
+                          {getPercentageOfTotalVotes(
+                            proposal.againstVotes,
+                            proposal
+                          )}
+                          %
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </TableCell>
                 <TableCell className="lg:table-cell hidden">
-                  {proposal.status === 'active' ? (
+                  {proposal.status === 'active' &&
+                  proposal.stage !== 'council' ? (
                     <Link
                       className={cn(
                         buttonVariants({ variant: 'primary' }),
@@ -150,7 +173,7 @@ export function ProposalsClient({ proposals: allProposals }: Props) {
                       )}
                       href={`/proposal/${proposal.id}`}
                     >
-                      Vote
+                      {proposal.stage === 'veto' ? 'Veto' : 'Vote'}
                     </Link>
                   ) : (
                     <Link

@@ -14,6 +14,7 @@ import {
 import { zksync } from 'wagmi/chains'
 
 import { revalidateProposal } from '@/lib/actions'
+import { activeGovernor } from '@/lib/optimistic'
 import { cn } from '@/lib/utils'
 import { refreshAfter } from '@/lib/wait-for-indexer'
 
@@ -34,8 +35,9 @@ export function ProposalActionButton({ proposal, action }: Props) {
   })
   const switchChain = useSwitchChain()
 
+  // ZIPs execute through the Council Governor
   const data = {
-    address: proposal.governor,
+    address: action === 'queue' ? activeGovernor(proposal) : proposal.governor,
     abi: GovernorContract.abi,
     functionName: action,
     args: [

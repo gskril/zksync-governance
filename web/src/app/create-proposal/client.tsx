@@ -27,7 +27,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { GOVERNORS, bigintToFormattedString, cn } from '@/lib/utils'
+import { PROPOSAL_GOVERNORS, bigintToFormattedString, cn } from '@/lib/utils'
 
 type Transaction = {
   target: string
@@ -169,7 +169,7 @@ export function CreateProposalClient() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        {Array.from(GOVERNORS.entries()).map(
+                        {Array.from(PROPOSAL_GOVERNORS.entries()).map(
                           ([address, name]) => (
                             <SelectItem key={address} value={address}>
                               {name}

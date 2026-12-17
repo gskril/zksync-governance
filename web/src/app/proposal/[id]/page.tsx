@@ -3,6 +3,7 @@ import type { Metadata, ResolvingMetadata } from 'next'
 import { notFound } from 'next/navigation'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { councilMemberNames } from 'shared'
 import { zksync } from 'viem/chains'
 
 import { CopyButton } from '@/components/CopyButton'
@@ -31,6 +32,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Typography } from '@/components/ui/typography'
 import { getProposal } from '@/lib/indexer'
+import { endedEarly, votingPeriod } from '@/lib/optimistic'
 import { summarize } from '@/lib/summary'
 import { formatTimestamp, nameWithFallback } from '@/lib/utils'
 
@@ -97,14 +99,19 @@ export default async function Proposal(props: Props) {
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <ProposalStatus proposal={proposal} />
-              <Typography className="text-sm text-zinc-500">
-                {/* The status is as of the indexer response, not the clock,
-                  so the page can be cached */}
-                {proposal.status === 'active' || proposal.status === 'pending'
-                  ? 'Ends'
-                  : 'Ended'}{' '}
-                {formatTimestamp(proposal.endTimestamp, { includeTime: true })}
-              </Typography>
+              {/* The status is as of the indexer response, not the clock,
+                so the page can be cached */}
+              {!endedEarly(proposal) && (
+                <Typography className="text-sm text-zinc-500">
+                  {proposal.stage === 'veto' && 'Veto period: '}
+                  {proposal.status === 'active' || proposal.status === 'pending'
+                    ? 'Ends'
+                    : 'Ended'}{' '}
+                  {formatTimestamp(votingPeriod(proposal).end, {
+                    includeTime: true,
+                  })}
+                </Typography>
+              )}
             </div>
 
             <Typography as="h1">{proposal.title}</Typography>
@@ -128,7 +135,10 @@ export default async function Proposal(props: Props) {
                     rel="noreferrer"
                     className="font-semibold hover:underline"
                   >
-                    {nameWithFallback(undefined, proposal.proposer)}
+                    {nameWithFallback(
+                      councilMemberNames[proposal.proposer],
+                      proposal.proposer
+                    )}
                   </a>
                 </div>
                 <span className="hidden sm:block">

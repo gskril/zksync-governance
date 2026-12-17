@@ -4,16 +4,19 @@
 // transaction confirms (`lib/own-vote.ts`). The indexer can take a few seconds
 // to see it.
 import type { EnhancedProposalWithVotes } from 'indexer/types'
+import Link from 'next/link'
 import { createContext, useContext, useRef, useState } from 'react'
 
 import { ProposalVote } from '@/components/ProposalVote'
-import { VoteBar } from '@/components/VoteBar'
+import { Bar, VoteBar } from '@/components/VoteBar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Typography } from '@/components/ui/typography'
+import { seats } from '@/lib/optimistic'
 import { type OwnVote, type OwnVoteState, withOwnVote } from '@/lib/own-vote'
 import {
   bigintToFormattedString,
+  formatTimestamp,
   getQuorumProgress,
   parseVotes,
 } from '@/lib/utils'
@@ -60,6 +63,8 @@ export function useOwnVote() {
 
 export function VotesCard() {
   const { proposal } = useOwnVote()
+  const vetoes = proposal.optimistic
+  const delegateTabs = !vetoes || proposal.stage === 'veto'
 
   return (
     <Card
@@ -70,18 +75,48 @@ export function VotesCard() {
 
       <hr />
 
-      <Tabs defaultValue="voted">
+      <Tabs defaultValue={proposal.stage === 'council' ? 'council' : 'voted'}>
         <div className="flex gap-4 items-center justify-between px-6 py-4 sticky top-0 bg-background border-b mb-4">
           <CardTitle>Voters</CardTitle>
           <TabsList className="rounded-full">
-            <TabsTrigger value="voted" className="rounded-full">
-              Voted
-            </TabsTrigger>
-            <TabsTrigger value="notVoted" className="rounded-full">
-              Didn't vote
-            </TabsTrigger>
+            {vetoes && (
+              <TabsTrigger value="council" className="rounded-full">
+                Council
+              </TabsTrigger>
+            )}
+            {delegateTabs && (
+              <>
+                <TabsTrigger value="voted" className="rounded-full">
+                  {vetoes ? 'Vetoed' : 'Voted'}
+                </TabsTrigger>
+                <TabsTrigger value="notVoted" className="rounded-full">
+                  {vetoes ? "Didn't veto" : "Didn't vote"}
+                </TabsTrigger>
+              </>
+            )}
           </TabsList>
         </div>
+
+        {vetoes && (
+          <TabsContent value="council">
+            <CardContent className="space-y-4">
+              {proposal.councilVotes.length === 0 && (
+                <Typography className="text-sm text-zinc-500">
+                  No council member has voted yet.
+                </Typography>
+              )}
+              {proposal.councilVotes.map((vote) => (
+                <ProposalVote
+                  key={vote.id}
+                  vote={vote}
+                  voter={vote.voter}
+                  weight={vote.weight}
+                  kind="council"
+                />
+              ))}
+            </CardContent>
+          </TabsContent>
+        )}
 
         <TabsContent value="voted">
           <CardContent className="space-y-4">
@@ -92,6 +127,7 @@ export function VotesCard() {
                   vote={vote}
                   voter={vote.voter}
                   weight={vote.weight}
+                  kind={vetoes ? 'veto' : undefined}
                 />
               )
             })}
@@ -119,6 +155,12 @@ export function VotesCard() {
 export function VotingCardHeader() {
   const { proposal } = useOwnVote()
 
+  if (proposal.optimistic) return <OptimisticCardHeader />
+
+  const forVotes = BigInt(proposal.forVotes)
+  const quorum = BigInt(proposal.quorum)
+  const quorumReached = forVotes >= quorum
+
   return (
     <CardHeader className="space-y-2">
       <CardTitle className="mb-4">Votes</CardTitle>
@@ -131,44 +173,122 @@ export function VotingCardHeader() {
         <VoteBar proposal={proposal} voteType="abstain" />
       )}
 
-      {/* Quorum bar */}
-      <div className="relative overflow-hidden rounded bg-zinc-50">
-        <div className="relative z-10 flex justify-between gap-2 p-2 text-sm capitalize leading-none">
-          {(() => {
-            const votesTowadsQuorum = BigInt(proposal.forVotes)
-            const quorum = BigInt(proposal.quorum)
-
-            if (votesTowadsQuorum >= quorum) {
-              return (
-                <>
-                  <Typography className="font-medium">
-                    {bigintToFormattedString(quorum)}
-                  </Typography>
-                  <Typography>Quorum Reached</Typography>
-                </>
-              )
-            }
-
-            return (
-              <>
-                <Typography className="font-medium">
-                  {bigintToFormattedString(quorum - votesTowadsQuorum, {
-                    millions: true,
-                  })}
-                </Typography>
-                <Typography>Votes to Quorum</Typography>
-              </>
-            )
-          })()}
-        </div>
-
-        <div
-          className="absolute left-0 top-0 z-0 h-full rounded bg-brand-freedom-blue"
-          style={{
-            width: `${getQuorumProgress(proposal)}%`,
-          }}
-        />
-      </div>
+      <Bar
+        progress={getQuorumProgress(proposal)}
+        fill="bg-brand-freedom-blue"
+        left={bigintToFormattedString(
+          quorumReached ? quorum : quorum - forVotes,
+          { millions: !quorumReached }
+        )}
+        right={quorumReached ? 'Quorum Reached' : 'Votes to Quorum'}
+      />
     </CardHeader>
+  )
+}
+
+function OptimisticCardHeader() {
+  const { proposal: p } = useOwnVote()
+  const others = (['against', 'abstain'] as const)
+    .filter((type) => BigInt(p[`${type}Votes`]) > BigInt(0))
+    .map((type) => `${seats(p[`${type}Votes`])} ${type}. `)
+
+  return (
+    <CardHeader className="space-y-4">
+      <div className="space-y-2">
+        <CardTitle className="mb-4">Council vote</CardTitle>
+        <Bar
+          progress={percent(p.forVotes, p.quorum)}
+          fill="bg-brand-freedom-blue"
+          left={`${seats(p.forVotes)} for`}
+          right={`${seats(p.quorum)} to pass`}
+        />
+        <Note>
+          {others}
+          {councilText(p)}
+        </Note>
+      </div>
+
+      {p.stage === 'veto' && <VetoSection />}
+    </CardHeader>
+  )
+}
+
+function councilText(p: Proposal) {
+  const at = (t: string) => formatTimestamp(t, { includeTime: true })
+  const rule = `It passes once members holding ${seats(p.quorum)} vote for it. Queueing it then opens a veto period for delegates.`
+  if (p.stage === 'veto') return 'Passed.'
+  if (p.status === 'pending')
+    return `Voting starts ${at(p.startTimestamp)}. ${rule}`
+  if (p.status === 'active') return `Voting ends ${at(p.endTimestamp)}. ${rule}`
+  if (p.status === 'succeeded') return `Passed. ${rule}`
+  if (p.status === 'defeated') return `Didn't pass by ${at(p.endTimestamp)}.`
+  if (p.status === 'canceled') return 'Canceled by its proposer.'
+}
+
+function VetoSection() {
+  const { proposal: p } = useOwnVote()
+  const at = (t: string | bigint) =>
+    formatTimestamp(t.toString(), { includeTime: true })
+  const zk = (votes: string | bigint) => bigintToFormattedString(votes)
+  const votes = BigInt(p.vetoVotes ?? 0)
+  const threshold = BigInt(p.vetoThreshold!)
+  const end = p.vetoEndTimestamp!
+  const extension = !p.vetoExtended && p.vetoExtensionThreshold
+  const open = p.status === 'pending' || p.status === 'active'
+
+  const notes = [
+    p.status === 'pending' && `Starts ${at(p.vetoStartTimestamp!)}.`,
+    !p.guardianVetoedAtTimestamp && `${open ? 'Ends' : 'Ended'} ${at(end)}.`,
+    open &&
+      `It passes unless ${zk(threshold)} ZK vetoes it${extension ? `, and ${zk(extension)} ZK of vetoes extend the period once` : ''}.`,
+    p.vetoExtended &&
+      'Vetoes reached the extension threshold, so the period was extended.',
+    p.guardianVetoedAtTimestamp &&
+      `Vetoed by the ZKsync Foundation on ${at(p.guardianVetoedAtTimestamp)}.`,
+    p.vetoOverriddenAtTimestamp
+      ? `Veto overridden by a Supermajority Governor vote on ${at(p.vetoOverriddenAtTimestamp)}.`
+      : p.status === 'vetoed' &&
+        `A Supermajority Governor vote can override the veto until ${at(BigInt(end) + BigInt(p.vetoOverrideDuration!))}.`,
+  ].filter(Boolean)
+
+  return (
+    <div className="space-y-2">
+      <CardTitle className="mb-4">Veto period</CardTitle>
+      <Bar
+        progress={percent(votes, threshold)}
+        fill="bg-brand-red/20"
+        marker={extension ? percent(extension, threshold) : undefined}
+        left={`${zk(votes)} vetoed`}
+        right={
+          votes >= threshold
+            ? 'Veto threshold reached'
+            : `${zk(threshold - votes)} to veto`
+        }
+      />
+      <Note>{notes.join(' ')}</Note>
+      {p.overrides.map((o) => (
+        <Typography key={o.id} className="text-sm">
+          <Link
+            href={`/proposal/${o.id}`}
+            className="text-brand-primary underline"
+          >
+            Override vote: {o.title}
+          </Link>{' '}
+          ({o.status})
+        </Typography>
+      ))}
+    </div>
+  )
+}
+
+const Note = ({ children }: React.PropsWithChildren) => (
+  <Typography className="text-sm text-zinc-500">{children}</Typography>
+)
+
+function percent(part: string | bigint, whole: string | bigint) {
+  if (BigInt(whole) === BigInt(0)) return 0
+  return Math.min(
+    100,
+    Number((BigInt(part) * BigInt(10_000)) / BigInt(whole)) / 100
   )
 }

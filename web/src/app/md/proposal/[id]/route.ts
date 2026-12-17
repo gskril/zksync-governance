@@ -1,4 +1,4 @@
-import { delegateNames } from 'shared'
+import { councilMemberNames, delegateNames } from 'shared'
 
 import { proposalProfile } from '@/lib/cache'
 import { getProposal } from '@/lib/indexer'
@@ -18,10 +18,11 @@ export async function GET(
 
   // Voters' known names; ENS only for the proposer, to keep this fast
   const proposer = await getName(proposal.proposer)
-  const names = {
+  const names: Record<string, string | undefined> = {
     ...delegateNames,
-    [proposal.proposer.toLowerCase()]: proposer,
+    ...(proposal.optimistic ? councilMemberNames : {}),
   }
+  if (proposer) names[proposal.proposer.toLowerCase()] = proposer
   return markdownResponse(
     proposalMarkdown(proposal, urls, names),
     proposalProfile(proposal)
