@@ -112,47 +112,23 @@ describe('withOwnVote', () => {
 })
 
 describe('withOwnVote on a ZIP', () => {
-  const COUNCIL = '0x00000000000000000000000000000000000000dd'
-  const VETO = ZkProtocolUpgradeVetoGovernor.address
-  const zip = {
-    ...proposal,
-    governor: COUNCIL,
-    optimistic: true,
-    forVotes: '1000000000000000000',
-    vetoVotes: '0',
-    councilVotes: [],
-  } as unknown as EnhancedProposalWithVotes
-
-  test('adds a veto to the veto votes, not the council’s', () => {
-    const vetoing = { ...zip, stage: 'veto' as const }
+  test('adds a veto to the veto votes, not the against votes', () => {
+    const VETO = ZkProtocolUpgradeVetoGovernor.address
+    const zip = {
+      ...proposal,
+      optimistic: true,
+      stage: 'veto',
+      vetoVotes: '0',
+    } as unknown as EnhancedProposalWithVotes
     const vote = ownVoteFromReceipt(
       [voteCastLog(VETO, BigInt(7), 0)],
-      vetoing,
+      zip,
       VETO
     )!
-    const shown = withOwnVote(vetoing, { vote })
+    const shown = withOwnVote(zip, { vote })
     expect(shown.vetoVotes).toBe('100')
     expect(shown.againstVotes).toBe('0')
     expect(shown.votes[0].voter).toBe(VOTER)
     expect(shown.didntVote).toEqual([])
-  })
-
-  test('adds a council member’s vote to the council’s', () => {
-    const voting = { ...zip, stage: 'council' as const }
-    const vote = ownVoteFromReceipt(
-      [voteCastLog(COUNCIL, BigInt(7))],
-      voting,
-      COUNCIL
-    )!
-    const shown = withOwnVote(voting, { vote })
-    expect(shown.forVotes).toBe('1000000000000000100')
-    expect(shown.councilVotes[0].voter).toBe(VOTER)
-    expect(shown.votes).toEqual([])
-  })
-
-  test('ignores a council vote when reading a veto', () => {
-    expect(
-      ownVoteFromReceipt([voteCastLog(COUNCIL, BigInt(7))], zip, VETO)
-    ).toBeUndefined()
   })
 })

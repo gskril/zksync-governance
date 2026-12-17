@@ -12,7 +12,6 @@ import {
 import {
   useChainId,
   useConnection,
-  useReadContract,
   useReadContracts,
   useSwitchChain,
   useWaitForTransactionReceipt,
@@ -104,11 +103,6 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
       ownVote.indexed
     )
   }, [receipt.data])
-
-  // Early return if proposal.id is not available
-  if (!proposal?.id) {
-    return <Button variant="primary" disabled isLoading />
-  }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()

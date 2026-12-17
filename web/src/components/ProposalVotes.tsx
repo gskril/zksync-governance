@@ -8,7 +8,7 @@ import Link from 'next/link'
 import { createContext, useContext, useRef, useState } from 'react'
 
 import { ProposalVote } from '@/components/ProposalVote'
-import { VoteBar } from '@/components/VoteBar'
+import { Bar, VoteBar } from '@/components/VoteBar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Typography } from '@/components/ui/typography'
@@ -64,6 +64,7 @@ export function useOwnVote() {
 export function VotesCard() {
   const { proposal } = useOwnVote()
   const vetoes = proposal.optimistic
+  const delegateTabs = !vetoes || proposal.stage === 'veto'
 
   return (
     <Card
@@ -83,12 +84,16 @@ export function VotesCard() {
                 Council
               </TabsTrigger>
             )}
-            <TabsTrigger value="voted" className="rounded-full">
-              {vetoes ? 'Vetoed' : 'Voted'}
-            </TabsTrigger>
-            <TabsTrigger value="notVoted" className="rounded-full">
-              {vetoes ? "Didn't veto" : "Didn't vote"}
-            </TabsTrigger>
+            {delegateTabs && (
+              <>
+                <TabsTrigger value="voted" className="rounded-full">
+                  {vetoes ? 'Vetoed' : 'Voted'}
+                </TabsTrigger>
+                <TabsTrigger value="notVoted" className="rounded-full">
+                  {vetoes ? "Didn't veto" : "Didn't vote"}
+                </TabsTrigger>
+              </>
+            )}
           </TabsList>
         </div>
 
@@ -152,6 +157,10 @@ export function VotingCardHeader() {
 
   if (proposal.optimistic) return <OptimisticCardHeader />
 
+  const forVotes = BigInt(proposal.forVotes)
+  const quorum = BigInt(proposal.quorum)
+  const quorumReached = forVotes >= quorum
+
   return (
     <CardHeader className="space-y-2">
       <CardTitle className="mb-4">Votes</CardTitle>
@@ -164,44 +173,15 @@ export function VotingCardHeader() {
         <VoteBar proposal={proposal} voteType="abstain" />
       )}
 
-      {/* Quorum bar */}
-      <div className="relative overflow-hidden rounded bg-zinc-50">
-        <div className="relative z-10 flex justify-between gap-2 p-2 text-sm capitalize leading-none">
-          {(() => {
-            const votesTowadsQuorum = BigInt(proposal.forVotes)
-            const quorum = BigInt(proposal.quorum)
-
-            if (votesTowadsQuorum >= quorum) {
-              return (
-                <>
-                  <Typography className="font-medium">
-                    {bigintToFormattedString(quorum)}
-                  </Typography>
-                  <Typography>Quorum Reached</Typography>
-                </>
-              )
-            }
-
-            return (
-              <>
-                <Typography className="font-medium">
-                  {bigintToFormattedString(quorum - votesTowadsQuorum, {
-                    millions: true,
-                  })}
-                </Typography>
-                <Typography>Votes to Quorum</Typography>
-              </>
-            )
-          })()}
-        </div>
-
-        <div
-          className="absolute left-0 top-0 z-0 h-full rounded bg-brand-freedom-blue"
-          style={{
-            width: `${getQuorumProgress(proposal)}%`,
-          }}
-        />
-      </div>
+      <Bar
+        progress={getQuorumProgress(proposal)}
+        fill="bg-brand-freedom-blue"
+        left={bigintToFormattedString(
+          quorumReached ? quorum : quorum - forVotes,
+          { millions: !quorumReached }
+        )}
+        right={quorumReached ? 'Quorum Reached' : 'Votes to Quorum'}
+      />
     </CardHeader>
   )
 }
@@ -249,8 +229,7 @@ function VetoSection() {
   const { proposal: p } = useOwnVote()
   const at = (t: string | bigint) =>
     formatTimestamp(t.toString(), { includeTime: true })
-  const zk = (votes: string | bigint) =>
-    bigintToFormattedString(votes, { millions: true })
+  const zk = (votes: string | bigint) => bigintToFormattedString(votes)
   const votes = BigInt(p.vetoVotes ?? 0)
   const threshold = BigInt(p.vetoThreshold!)
   const end = p.vetoEndTimestamp!
@@ -298,33 +277,6 @@ function VetoSection() {
           ({o.status})
         </Typography>
       ))}
-    </div>
-  )
-}
-
-function Bar(props: {
-  progress: number
-  fill: string
-  marker?: number
-  left: string
-  right: string
-}) {
-  return (
-    <div className="relative overflow-hidden rounded bg-zinc-50">
-      <div className="relative z-10 flex justify-between gap-2 p-2 text-sm leading-none">
-        <Typography className="font-medium">{props.left}</Typography>
-        <Typography>{props.right}</Typography>
-      </div>
-      <div
-        className={`absolute left-0 top-0 z-0 h-full rounded ${props.fill}`}
-        style={{ width: `${props.progress}%` }}
-      />
-      {props.marker !== undefined && (
-        <div
-          className="absolute top-0 z-10 h-full border-l border-dashed border-zinc-400"
-          style={{ left: `${props.marker}%` }}
-        />
-      )}
     </div>
   )
 }

@@ -59,7 +59,6 @@ export const delegateNames: Record<Address, string> = {
   '0xafc7805c640c4a9e5d28f6a5eae23b50e59b831c': 'Dedaub',
 }
 
-/** The Safes holding the Protocol Upgrade Council's seats */
 export const councilMemberNames: Record<Address, string> = {
   '0xe38dc029623f0af56bdc46e5318610e257d6b760': 'Matter Labs',
   '0x870ec9631e28ee6c8b304e238e9b6890a99ab8aa': 'Nethermind',

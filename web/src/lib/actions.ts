@@ -44,6 +44,18 @@ export async function revalidateProposal(hash: string) {
       updateTag(tags.delegate(event.args.voter))
     }
   }
+
+  // Executing an override restores the vetoed ZIP
+  const overridden = parseEventLogs({
+    abi: ZkProtocolUpgradeVetoGovernor.abi,
+    eventName: 'VetoOverridden',
+    logs: receipt.logs,
+  }).filter((log) =>
+    isAddressEqual(log.address, ZkProtocolUpgradeVetoGovernor.address)
+  )
+  for (const { args } of overridden) {
+    updateTag(tags.proposal(args.proposalId.toString()))
+  }
 }
 
 /** After a delegation: refreshes the delegates whose voting power changed */

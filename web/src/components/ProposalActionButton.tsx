@@ -35,7 +35,7 @@ export function ProposalActionButton({ proposal, action }: Props) {
   })
   const switchChain = useSwitchChain()
 
-  // A ZIP is executed through the Council Governor at every stage
+  // ZIPs execute through the Council Governor
   const data = {
     address: action === 'queue' ? activeGovernor(proposal) : proposal.governor,
     abi: GovernorContract.abi,

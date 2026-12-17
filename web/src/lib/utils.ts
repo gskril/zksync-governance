@@ -28,11 +28,13 @@ export function formatTimestamp(
     year: options?.includeYear ? 'numeric' : undefined,
     month: 'short',
     day: 'numeric',
+    timeZone: 'UTC',
   })
 
   const time = date.toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: 'numeric',
+    timeZone: 'UTC',
     timeZoneName: 'short',
   })
 
@@ -122,19 +124,17 @@ export function parseVotes(votes: string | bigint): number {
   return Number(BigInt(votes) / BigInt(1e18))
 }
 
-export const GOVERNORS = new Map<Address, string>([
-  [ZkTokenGovernor.address, 'Token Governor'],
-  [ZkGovOpsGovernor.address, 'GovOps Governor'],
-  [ZkProtocolUpgradeCouncilGovernor.address, 'Protocol Upgrade Council'],
-  [ZkSupermajorityGovernor.address, 'Supermajority Governor'],
-  // Protocol upgrades before ZIP-21
-  [ZkProtocolGovernor.address, 'Protocol Governor'],
-])
-
 /** ZIPs are proposed by council members, and the Protocol Governor can no longer execute */
 export const PROPOSAL_GOVERNORS = new Map<Address, string>([
   [ZkTokenGovernor.address, 'Token Governor'],
   [ZkGovOpsGovernor.address, 'GovOps Governor'],
+])
+
+export const GOVERNORS = new Map<Address, string>([
+  ...PROPOSAL_GOVERNORS,
+  [ZkProtocolUpgradeCouncilGovernor.address, 'Protocol Upgrade Council'],
+  [ZkSupermajorityGovernor.address, 'Supermajority Governor'],
+  [ZkProtocolGovernor.address, 'Protocol Governor'],
 ])
 
 export function getGovernorName(address: Address) {

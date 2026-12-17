@@ -1,22 +1,11 @@
-// ZIPs since ZIP-21: council members vote on the Council Governor
-// (`proposal.governor`), then queueing opens a veto period on the Veto Governor
-import type { EnhancedProposal, Stage, Status } from 'indexer/types'
+import type { EnhancedProposalSummary, Stage, Status } from 'indexer/types'
 import { ZkProtocolUpgradeVetoGovernor } from 'shared/contracts'
 import type { Address } from 'viem'
 
-type P = Pick<
-  EnhancedProposal,
-  | 'stage'
-  | 'status'
-  | 'governor'
-  | 'startTimestamp'
-  | 'endTimestamp'
-  | 'vetoStartTimestamp'
-  | 'vetoEndTimestamp'
-  | 'guardianVetoedAtTimestamp'
->
+import { parseVotes } from './utils'
 
-/** Takes votes on the proposal now, and queues it */
+type P = EnhancedProposalSummary
+
 export function activeGovernor(p: Pick<P, 'stage' | 'governor'>): Address {
   return p.stage === 'veto' ? ZkProtocolUpgradeVetoGovernor.address : p.governor
 }
@@ -28,7 +17,6 @@ export function votingPeriod(p: P) {
   }
 }
 
-/** A council that passed before its deadline, or a Foundation veto */
 export function endedEarly(p: P) {
   if (p.stage === 'council') return p.status === 'succeeded'
   return p.stage === 'veto' && p.guardianVetoedAtTimestamp != null
@@ -48,6 +36,6 @@ export function statusLabel({
 }
 
 export function seats(weight: string) {
-  const n = Number(BigInt(weight) / BigInt(1e18))
+  const n = parseVotes(weight)
   return `${n} ${n === 1 ? 'seat' : 'seats'}`
 }
