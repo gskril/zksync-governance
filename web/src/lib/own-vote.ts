@@ -74,6 +74,7 @@ export function withOwnVote(
       {
         ...vote,
         id: vote.transaction,
+        governor: proposal.governor,
         proposalId: proposal.id,
         proposalStartTimestamp: proposal.startTimestamp,
         timestamp: '0',

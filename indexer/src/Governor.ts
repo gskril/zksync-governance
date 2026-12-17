@@ -1,8 +1,36 @@
-import { ZkTokenGovernor } from 'shared/contracts'
-import { keccak256, toHex } from 'viem'
+import {
+  ZkProtocolUpgradeVetoGovernor,
+  ZkSupermajorityGovernor,
+  ZkTokenGovernor,
+} from 'shared/contracts'
+import { type Hex, decodeFunctionData, isAddressEqual } from 'viem'
 
 import { indexer } from './indexer'
-import { getSummary, getTitle, removeTitle } from './utils'
+import { createProposal, recordVote } from './proposals'
+
+/** The vetoed ZIP a Supermajority Governor proposal would restore */
+function overriddenProposal(
+  governor: Hex,
+  targets: readonly Hex[],
+  calldatas: readonly Hex[]
+) {
+  if (
+    !isAddressEqual(governor, ZkSupermajorityGovernor.address) ||
+    targets.length !== 1 ||
+    !isAddressEqual(targets[0]!, ZkProtocolUpgradeVetoGovernor.address)
+  ) {
+    return null
+  }
+  try {
+    const call = decodeFunctionData({
+      abi: ZkProtocolUpgradeVetoGovernor.abi,
+      data: calldatas[0]!,
+    })
+    return call.functionName === 'overrideVeto' ? call.args[0] : null
+  } catch {
+    return null
+  }
+}
 
 indexer.on('Governor:ProposalCanceled', async ({ event, db }) => {
   await db.insert('proposalCanceledEvent', {
@@ -44,27 +72,14 @@ indexer.on('Governor:ProposalCreated', async ({ event, db, client }) => {
     args: [event.block.timestamp - 1n],
   })
 
-  await db.insert('proposal', {
-    id: args.proposalId,
-    title: getTitle(args.description),
-    createdAtBlock: event.block.number,
-    createdAtTimestamp: event.block.timestamp,
+  await createProposal(event, db, {
     quorum,
-    forVotes: 0n,
-    againstVotes: 0n,
-    abstainVotes: 0n,
-    createTransaction: event.transaction.hash,
-    descriptionHash: keccak256(toHex(args.description)),
-    summary: getSummary(args.description),
-    startTimestamp: args.voteStart,
-    endTimestamp: args.voteEnd,
-    governor: event.log.address,
-    proposer: args.proposer,
-    targets: args.targets,
-    values,
-    signatures: args.signatures,
-    calldatas: args.calldatas,
-    description: removeTitle(args.description),
+    optimistic: false,
+    overridesProposalId: overriddenProposal(
+      event.log.address,
+      args.targets,
+      args.calldatas
+    ),
   })
 })
 
@@ -125,35 +140,6 @@ indexer.on('Governor:TimelockChange', async ({ event, db }) => {
   })
 })
 
-indexer.on('Governor:VoteCast', async ({ event, db }) => {
-  const args = event.args
-  const proposal = await db.find('proposal', { id: args.proposalId })
-
-  await db.insert('voteCastEvent', {
-    id: event.id,
-    timestamp: event.block.timestamp,
-    transaction: event.transaction.hash,
-    voter: args.voter,
-    proposalId: args.proposalId,
-    proposalStartTimestamp: proposal?.startTimestamp ?? 0n,
-    support: args.support,
-    weight: args.weight,
-    reason: args.reason,
-  })
-
-  // 0 = against, 1 = for, 2 = abstain
-  const column =
-    args.support === 0
-      ? 'againstVotes'
-      : args.support === 1
-        ? 'forVotes'
-        : args.support === 2
-          ? 'abstainVotes'
-          : undefined
-
-  if (column) {
-    await db.update('proposal', { id: args.proposalId }, (row) => ({
-      [column]: row[column] + args.weight,
-    }))
-  }
-})
+indexer.on('Governor:VoteCast', ({ event, db }) =>
+  recordVote(event, db, 'votes')
+)

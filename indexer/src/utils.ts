@@ -1,6 +1,6 @@
 import { type Tokens, marked } from 'marked'
 
-import type { ReplaceBigInts, Status } from './types'
+import type { ReplaceBigInts, Stage, Status } from './types'
 
 function getFirstHeadingToken(description: string) {
   const tokens = marked.lexer(description)
@@ -60,35 +60,78 @@ export function getSummary(description: string) {
   return oneSentenceSummaryRow[1]?.map((cell) => cell.text).join('') ?? null
 }
 
+type Num = bigint | string
 type ProposalTimes = {
-  executedAtTimestamp: bigint | string | null
-  canceledAtTimestamp: bigint | string | null
-  queuedAtTimestamp: bigint | string | null
-  startTimestamp: bigint | string
-  endTimestamp: bigint | string
+  executedAtTimestamp: Num | null
+  canceledAtTimestamp: Num | null
+  queuedAtTimestamp: Num | null
+  startTimestamp: Num
+  endTimestamp: Num
 }
 type ProposalVotes = {
-  forVotes: bigint | string
-  againstVotes: bigint | string
-  quorum: bigint | string
+  forVotes: Num
+  againstVotes: Num
+  quorum: Num
+}
+type ProposalVeto = {
+  optimistic: boolean
+  vetoStartTimestamp: Num | null
+  vetoEndTimestamp: Num | null
+  vetoVotes: Num | null
+  vetoThreshold: Num | null
+  guardianVetoedAtTimestamp: Num | null
+  vetoOverriddenAtTimestamp: Num | null
+}
+
+export function getPropStage(
+  prop: Pick<ProposalVeto, 'optimistic' | 'vetoStartTimestamp'>
+): Stage {
+  if (!prop.optimistic) return null
+  return prop.vetoStartTimestamp == null ? 'council' : 'veto'
 }
 
 // Accepts rows from the database (bigint) and API responses (strings).
 // https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/governance/Governor.sol#L138
-export function getPropStatus(prop: ProposalTimes & ProposalVotes): Status {
-  const currentTimestamp = BigInt(Math.floor(Date.now() / 1000))
+export function getPropStatus(
+  prop: ProposalTimes & ProposalVotes & ProposalVeto
+): Status {
+  const now = BigInt(Math.floor(Date.now() / 1000))
 
   if (prop.executedAtTimestamp) return 'executed'
   if (prop.canceledAtTimestamp) return 'canceled'
   if (prop.queuedAtTimestamp) return 'queued'
-  if (BigInt(prop.startTimestamp) > currentTimestamp) return 'pending'
-  if (BigInt(prop.endTimestamp) >= currentTimestamp) return 'active'
+
+  if (getPropStage(prop) === 'veto') return getVetoStatus(prop, now)
+
+  if (BigInt(prop.startTimestamp) > now) return 'pending'
 
   const quorumReached = getPropQuorumReached(prop)
+
+  // The council's quorum is also its super-quorum, and against votes don't count
+  if (prop.optimistic) {
+    if (quorumReached) return 'succeeded'
+    if (BigInt(prop.endTimestamp) >= now) return 'active'
+    return 'defeated'
+  }
+
+  if (BigInt(prop.endTimestamp) >= now) return 'active'
+
   const positiveVote = BigInt(prop.forVotes) > BigInt(prop.againstVotes)
 
   if (positiveVote && quorumReached) return 'succeeded'
   return 'defeated'
+}
+
+/** A guardian veto applies at once, a vote veto at the deadline */
+function getVetoStatus(prop: ProposalVeto, now: bigint): Status {
+  const overridden = prop.vetoOverriddenAtTimestamp != null
+  if (prop.guardianVetoedAtTimestamp != null && !overridden) return 'vetoed'
+
+  if (BigInt(prop.vetoStartTimestamp!) > now) return 'pending'
+  if (BigInt(prop.vetoEndTimestamp!) >= now) return 'active'
+
+  const vetoed = BigInt(prop.vetoVotes ?? 0) >= BigInt(prop.vetoThreshold!)
+  return vetoed && !overridden ? 'vetoed' : 'succeeded'
 }
 
 export function getPropQuorumReached(prop: ProposalVotes) {

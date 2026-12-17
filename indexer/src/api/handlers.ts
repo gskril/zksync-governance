@@ -1,4 +1,5 @@
 import { delegateNames } from 'shared'
+import { ZkProtocolUpgradeCouncilGovernor } from 'shared/contracts'
 import { type Address, createPublicClient, http, isAddress } from 'viem'
 import { mainnet } from 'viem/chains'
 
@@ -46,9 +47,11 @@ async function resolveQuery(q: string): Promise<Address | undefined> {
 export async function getDelegates({ limit, offset, q }: GetDelegatesParams) {
   const now = BigInt(Math.floor(Date.now() / 1000))
 
+  // Not vetoing a ZIP isn't a missed vote
   const latest5Proposals = await indexer.db
     .selectFrom('proposal')
     .select('id')
+    .where('optimistic', '=', false)
     .where('startTimestamp', '<=', now)
     .orderBy('createdAtBlock', 'desc')
     .limit(5)
@@ -116,6 +119,7 @@ export async function getDelegate(address: Address) {
     .selectFrom('voteCastEvent')
     .selectAll()
     .where('voter', '=', delegate.address)
+    .where('governor', '!=', lower(ZkProtocolUpgradeCouncilGovernor.address))
     .orderBy('proposalStartTimestamp', 'desc')
     .execute()
 

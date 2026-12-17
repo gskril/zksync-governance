@@ -33,6 +33,19 @@ export const schema = {
     startTimestamp: t.bigint().notNull(),
     endTimestamp: t.bigint().notNull(),
     description: t.text().notNull(),
+    /** A ZIP: the columns above are the council's vote, the `veto…` ones its veto period */
+    optimistic: t.bool().notNull(),
+    vetoStartTimestamp: t.bigint(),
+    vetoEndTimestamp: t.bigint(),
+    vetoExtended: t.bool(),
+    vetoVotes: t.bigint(),
+    vetoThreshold: t.bigint(),
+    vetoExtensionThreshold: t.bigint(),
+    vetoOverrideDuration: t.bigint(),
+    guardianVetoedAtTimestamp: t.bigint(),
+    vetoOverriddenAtTimestamp: t.bigint(),
+    /** On a Supermajority Governor proposal, the vetoed ZIP it would restore */
+    overridesProposalId: t.bigint(),
   }),
   proposalCanceledEvent: table({
     id: t.text().primaryKey(),
@@ -81,6 +94,7 @@ export const schema = {
       id: t.text().primaryKey(),
       timestamp: t.bigint().notNull(),
       transaction: t.hex().notNull(),
+      governor: t.hex().notNull(),
       voter: t.hex().notNull(),
       proposalId: t.bigint().notNull(),
       proposalStartTimestamp: t.bigint().notNull(),

@@ -1,6 +1,10 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { isAddress, parseUnits, zeroAddress } from 'viem'
+import {
+  ZkProtocolUpgradeCouncilGovernor,
+  ZkProtocolUpgradeVetoGovernor,
+} from 'shared/contracts'
+import { type Hex, isAddress, parseUnits, zeroAddress } from 'viem'
 
 import { indexer } from '../indexer'
 import type {
@@ -11,7 +15,12 @@ import type {
   GetMintersResponse,
   Status,
 } from '../types'
-import { getPropQuorumReached, getPropStatus, toJson } from '../utils'
+import {
+  getPropQuorumReached,
+  getPropStage,
+  getPropStatus,
+  toJson,
+} from '../utils'
 import { getDelegate, getDelegates, proposalSummaryColumns } from './handlers'
 
 /**
@@ -45,8 +54,13 @@ const DEFEAT_SETTLE_SECONDS = 60 * 60
  * A voter should see their vote as soon as the indexer has it, so a proposal taking votes is never
  * cached. Finished ones can't change. Others refresh every 10 s: they can still be queued or executed.
  */
-function proposalCache(prop: { status: Status; endTimestamp: string }) {
+function proposalCache(prop: {
+  status: Status
+  endTimestamp: string
+  vetoEndTimestamp: string | null
+}) {
   if (VOTING.includes(prop.status)) return CACHE.none
+  if (isVetoSettling(prop)) return CACHE.none
   if (prop.status === 'executed' || prop.status === 'canceled')
     return CACHE.final
   if (prop.status === 'defeated') {
@@ -54,6 +68,14 @@ function proposalCache(prop: { status: Status; endTimestamp: string }) {
     if (Date.now() / 1000 > settledAt) return CACHE.final
   }
   return CACHE.data
+}
+
+/** A veto in the last blocks may still be indexing, and may have extended the period */
+const VETO_SETTLE_SECONDS = 10 * 60
+
+function isVetoSettling(prop: { vetoEndTimestamp: string | null }) {
+  if (prop.vetoEndTimestamp == null) return false
+  return Date.now() / 1000 < Number(prop.vetoEndTimestamp) + VETO_SETTLE_SECONDS
 }
 
 function cacheFor(status: number) {
@@ -125,6 +147,7 @@ app.get('/proposals', async (c) => {
   const body: EnhancedProposalSummary[] = props.map((prop) =>
     toJson({
       status: getPropStatus(prop),
+      stage: getPropStage(prop),
       quorumReached: getPropQuorumReached(prop),
       ...prop,
     })
@@ -132,6 +155,8 @@ app.get('/proposals', async (c) => {
 
   return c.json(body)
 })
+
+const lower = (address: string) => address.toLowerCase() as Hex
 
 // TODO: Implement pagination of voters
 app.get('/proposals/:proposalId', async (c) => {
@@ -156,9 +181,36 @@ app.get('/proposals/:proposalId', async (c) => {
     .selectFrom('voteCastEvent')
     .selectAll()
     .where('proposalId', '=', proposalId)
+    .where(
+      'governor',
+      '=',
+      prop.optimistic
+        ? lower(ZkProtocolUpgradeVetoGovernor.address)
+        : prop.governor
+    )
     .where('weight', '>=', parseUnits('5000', 18))
     .orderBy('weight', 'desc')
     .execute()
+
+  const councilVotes = prop.optimistic
+    ? await indexer.db
+        .selectFrom('voteCastEvent')
+        .selectAll()
+        .where('proposalId', '=', proposalId)
+        .where('governor', '=', lower(ZkProtocolUpgradeCouncilGovernor.address))
+        .where('weight', '>', 0n)
+        .orderBy('timestamp')
+        .execute()
+    : []
+
+  const overrides = prop.optimistic
+    ? await indexer.db
+        .selectFrom('proposal')
+        .select(proposalSummaryColumns)
+        .where('overridesProposalId', '=', proposalId)
+        .orderBy('createdAtBlock', 'desc')
+        .execute()
+    : []
 
   const top50Delegates = await indexer.db
     .selectFrom('account')
@@ -175,10 +227,17 @@ app.get('/proposals/:proposalId', async (c) => {
 
   const body: EnhancedProposalWithVotes = toJson({
     status: getPropStatus(prop),
+    stage: getPropStage(prop),
     quorumReached: getPropQuorumReached(prop),
     didntVote,
     ...prop,
     votes,
+    councilVotes,
+    overrides: overrides.map((o) => ({
+      id: o.id,
+      title: o.title,
+      status: getPropStatus(o),
+    })),
   })
 
   c.header('Cache-Control', proposalCache(body))
