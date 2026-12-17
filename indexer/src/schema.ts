@@ -95,7 +95,7 @@ export const schema = {
       timestamp: t.bigint().notNull(),
       transaction: t.hex().notNull(),
       governor: t.hex().notNull(),
-      voter: t.hex().notNull(),
+      voter: t.hex().short().notNull(),
       proposalId: t.bigint().notNull(),
       proposalStartTimestamp: t.bigint().notNull(),
       support: t.int().notNull(),

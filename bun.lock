@@ -17,7 +17,7 @@
       "name": "indexer",
       "version": "0.0.1",
       "dependencies": {
-        "@gregskril/evm-indexer": "https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@f6b17a2",
+        "@gregskril/evm-indexer": "https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@1efb5e7",
         "hono": "^4.13.13",
         "marked": "^17.0.1",
         "shared": "workspace:*",
@@ -117,7 +117,7 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.10", "", {}, "sha512-aGTxbpbg8/b5JfU1HXSrbH3wXZuLPJcNEcZQFMxLs3oSzgtVu6nFPkbbGGUvBcUjKV2YyB9Wxxabo+HEH9tcRQ=="],
 
-    "@gregskril/evm-indexer": ["@gregskril/evm-indexer@https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@f6b17a2", { "dependencies": { "kysely": "^0.29.9" }, "peerDependencies": { "viem": "^2.40.0" }, "hasInstallScript": true }, "sha512-H8LaTGO8j8muAjUG5Jp+IruGXaMAqurNXvlaL2qT5clG/+rUJxSBSuuMZcfQjHrBrbJU5cQYl4mAwqvu22kvvA=="],
+    "@gregskril/evm-indexer": ["@gregskril/evm-indexer@https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@1efb5e7", { "dependencies": { "kysely": "^0.29.9" }, "peerDependencies": { "viem": "^2.40.0" }, "hasInstallScript": true }, "sha512-RYKuHpUFed2DF51HgQDr19QVY6W9kM3sgfYltxQrrtZfVN/xpOrxyTQ5n0dmgtZWezhua7GOKgC4c5b8RHybag=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 
