@@ -16,7 +16,6 @@
     "shared": "workspace:*",
     "viem": "^2.41.2"
   },
-  "devDependencies": {},
   "exports": {
     "./types": {
       "types": "./dist/types.d.ts",
