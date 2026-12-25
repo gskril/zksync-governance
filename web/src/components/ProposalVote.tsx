@@ -4,7 +4,6 @@ import { EnhancedProposalWithVotes } from 'indexer/types'
 import Link from 'next/link'
 import { councilMemberNames, delegateNames } from 'shared'
 import { Address } from 'viem'
-// import { useInView } from 'react-intersection-observer'
 import { useEnsName } from 'wagmi'
 
 import { Typography } from '@/components/ui/typography'
@@ -21,11 +20,6 @@ type Props = {
 
 export function ProposalVote({ vote, voter, weight, kind }: Props) {
   // TODO: Find a way to do this in batches so we can take advantage of multicall
-  // const { ref, inView } = useInView({
-  //   rootMargin: '100px',
-  //   threshold: 0.5,
-  //   triggerOnce: true, // Only trigger once when it comes into view
-  // })
 
   const manualName =
     kind === 'council' ? councilMemberNames[voter] : delegateNames[voter]
@@ -33,9 +27,6 @@ export function ProposalVote({ vote, voter, weight, kind }: Props) {
   const { data: ensName } = useEnsName({
     address: voter,
     chainId: 1,
-    query: {
-      // enabled: inView, // Only run the query when the component is in viewport
-    },
   })
 
   return (

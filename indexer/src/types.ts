@@ -10,7 +10,6 @@ export type Status =
   | 'succeeded'
   | 'queued'
   | 'executed'
-  | 'expired'
   | 'vetoed'
 
 /** A ZIP's stage, which `pending`, `active` and `succeeded` refer to */
