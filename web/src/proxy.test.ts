@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from 'bun:test'
 
-import { markdownPath, prefersMarkdown } from './proxy'
+import { config, markdownPath, prefersMarkdown } from './proxy'
 
 describe('prefersMarkdown', () => {
   test.each<[string | null, boolean]>([
@@ -26,8 +26,7 @@ describe('prefersMarkdown', () => {
 })
 
 describe('the matcher', () => {
-  test('lets through every Accept header that asks for markdown', async () => {
-    const { config } = await import('./proxy')
+  test('lets through every Accept header that asks for markdown', () => {
     const has = config.matcher.find((m) => typeof m === 'object')!
     const pattern = new RegExp(`^${has.has[0].value}$`)
     for (const accept of ['text/markdown', 'TEXT/MarkDown;q=0.5']) {

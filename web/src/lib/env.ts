@@ -19,11 +19,7 @@ export const env = {
       : `http://localhost:${process.env.PORT ?? 3000}`),
 }
 
-// Get all keys
-const keys = Object.keys(env)
-
-// Make sure all keys are defined
-for (const key of keys) {
+for (const key of Object.keys(env)) {
   if (env[key as keyof typeof env] === undefined) {
     throw new Error(`Missing ${key} in environment variables`)
   }

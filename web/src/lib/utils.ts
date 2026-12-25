@@ -92,8 +92,7 @@ export function getQuorumProgress(proposal: EnhancedProposalSummary) {
   const forVotes = parseVotes(proposal.forVotes)
   const quorum = parseVotes(proposal.quorum)
 
-  const countedVotes = forVotes
-  const progress = (countedVotes / quorum) * 100
+  const progress = (forVotes / quorum) * 100
 
   return Number(progress.toFixed(2))
 }

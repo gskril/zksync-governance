@@ -79,7 +79,7 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
       },
     ],
     query: {
-      enabled: !!address && !!proposal?.id,
+      enabled: !!address,
     },
   })
 

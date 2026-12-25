@@ -38,41 +38,35 @@ export function MintersTable({ minters }: { minters: Minter[] }) {
             </TableRow>
           )}
 
-          {minters.length > 0 &&
-            minters.map((minter) => (
-              <TableRow key={minter.address} className="group">
-                {/* Address */}
-                <TableCell>
-                  <a
-                    href={`https://explorer.zksync.io/address/${minter.address}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {truncateAddress(minter.address)}
-                  </a>
-                </TableCell>
+          {minters.map((minter) => (
+            <TableRow key={minter.address} className="group">
+              <TableCell>
+                <a
+                  href={`https://explorer.zksync.io/address/${minter.address}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {truncateAddress(minter.address)}
+                </a>
+              </TableCell>
 
-                {/* Created */}
-                <TableCell>{formatTimestamp(minter.createdAt)}</TableCell>
+              <TableCell>{formatTimestamp(minter.createdAt)}</TableCell>
 
-                {/* Minter */}
-                <TableCell>
-                  <a
-                    href={`https://explorer.zksync.io/address/${minter.minter}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {truncateAddress(minter.minter)}
-                  </a>
-                </TableCell>
+              <TableCell>
+                <a
+                  href={`https://explorer.zksync.io/address/${minter.minter}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {truncateAddress(minter.minter)}
+                </a>
+              </TableCell>
 
-                {/* Tokens Minted */}
-                <TableCell>{bigintToFormattedString(minter.minted)}</TableCell>
+              <TableCell>{bigintToFormattedString(minter.minted)}</TableCell>
 
-                {/* Cap */}
-                <TableCell>{bigintToFormattedString(minter.cap)}</TableCell>
-              </TableRow>
-            ))}
+              <TableCell>{bigintToFormattedString(minter.cap)}</TableCell>
+            </TableRow>
+          ))}
         </TableBody>
       </Table>
     </div>

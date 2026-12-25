@@ -4,7 +4,7 @@ import { InfoIcon, MinusIcon, PlusIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 import { ZkProtocolGovernor, ZkToken, ZkTokenGovernor } from 'shared/contracts'
-import { Address, Hex, decodeEventLog, isAddress, isHex } from 'viem'
+import { Address, Hex, isAddress, isHex, parseEventLogs } from 'viem'
 import {
   useConnection,
   useReadContract,
@@ -95,21 +95,12 @@ export function CreateProposalClient() {
 
         {(() => {
           if (receipt.isSuccess) {
-            const proposalLogs = receipt.data!.logs
-            const proposalCreatedTopic =
-              '0x7d84a6263ae0d98d3329bd7b46bb4e8d6f98cd35a7adb45c274c8b7fd5ebd5e0'
-            const proposalCreatedLog = proposalLogs.find(
-              (log) => log.topics[0] === proposalCreatedTopic
-            )
-            const decodedLog = proposalCreatedLog
-              ? decodeEventLog({
-                  abi: [ZkProtocolGovernor.abi[10]],
-                  data: proposalCreatedLog.data,
-                  topics: proposalCreatedLog.topics,
-                })
-              : undefined
-
-            const proposalId = decodedLog?.args.proposalId
+            const [log] = parseEventLogs({
+              abi: ZkProtocolGovernor.abi,
+              eventName: 'ProposalCreated',
+              logs: receipt.data!.logs,
+            })
+            const proposalId = log?.args.proposalId
 
             return (
               <>

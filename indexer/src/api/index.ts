@@ -135,11 +135,7 @@ app.get('/proposals', async (c) => {
     if (!isAddress(governor)) {
       return c.json({ error: 'Invalid governor address' }, 400)
     }
-    query = query.where(
-      'governor',
-      '=',
-      governor.toLowerCase() as `0x${string}`
-    )
+    query = query.where('governor', '=', lower(governor))
   }
 
   const props = await query.execute()

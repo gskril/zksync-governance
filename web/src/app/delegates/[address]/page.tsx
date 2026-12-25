@@ -133,59 +133,58 @@ export default async function Delegate(props: DelegatePageProps) {
               </TableRow>
             )}
 
-            {delegate.voteCasts.length > 0 &&
-              delegate.voteCasts.map(({ proposalId, proposal, support }) => (
-                <TableRow key={proposalId} className="group">
-                  {/* Not sure why max-w-0 is needed here, but it seems to work fine in all browsers */}
-                  <TableCell className="md:max-w-0">
-                    <div className="flex flex-col gap-2">
-                      <Typography
-                        as="span"
-                        className="text-xs font-medium text-zinc-500"
-                      >
-                        {formatTimestamp(proposal.createdAtTimestamp)}
-                      </Typography>
-                      <Link
-                        href={`/proposal/${proposalId}`}
-                        className="font-medium hover:underline group-hover:text-brand-primary"
-                      >
-                        {proposal.title}
-                      </Link>
-                      <Typography
-                        as="p"
-                        className="text-sm text-zinc-500 max-w-full line-clamp-2"
-                      >
-                        {proposal.summary}
-                      </Typography>
-                    </div>
-                  </TableCell>
-
-                  <TableCell className="hidden md:table-cell">
-                    <ProposalStatus proposal={proposal} />
-                  </TableCell>
-
-                  <TableCell className="hidden text-right lg:table-cell">
-                    <Badge
-                      variant={
-                        support === 0
-                          ? 'destructive'
-                          : support === 2
-                            ? 'secondary'
-                            : 'success'
-                      }
-                      className="uppercase"
+            {delegate.voteCasts.map(({ proposalId, proposal, support }) => (
+              <TableRow key={proposalId} className="group">
+                {/* Not sure why max-w-0 is needed here, but it seems to work fine in all browsers */}
+                <TableCell className="md:max-w-0">
+                  <div className="flex flex-col gap-2">
+                    <Typography
+                      as="span"
+                      className="text-xs font-medium text-zinc-500"
                     >
-                      {proposal.optimistic
-                        ? 'Veto'
-                        : support === 0
-                          ? 'Against'
-                          : support === 2
-                            ? 'Abstain'
-                            : 'For'}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
+                      {formatTimestamp(proposal.createdAtTimestamp)}
+                    </Typography>
+                    <Link
+                      href={`/proposal/${proposalId}`}
+                      className="font-medium hover:underline group-hover:text-brand-primary"
+                    >
+                      {proposal.title}
+                    </Link>
+                    <Typography
+                      as="p"
+                      className="text-sm text-zinc-500 max-w-full line-clamp-2"
+                    >
+                      {proposal.summary}
+                    </Typography>
+                  </div>
+                </TableCell>
+
+                <TableCell className="hidden md:table-cell">
+                  <ProposalStatus proposal={proposal} />
+                </TableCell>
+
+                <TableCell className="hidden text-right lg:table-cell">
+                  <Badge
+                    variant={
+                      support === 0
+                        ? 'destructive'
+                        : support === 2
+                          ? 'secondary'
+                          : 'success'
+                    }
+                    className="uppercase"
+                  >
+                    {proposal.optimistic
+                      ? 'Veto'
+                      : support === 0
+                        ? 'Against'
+                        : support === 2
+                          ? 'Abstain'
+                          : 'For'}
+                  </Badge>
+                </TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
       </div>

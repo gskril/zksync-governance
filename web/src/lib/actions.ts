@@ -6,7 +6,7 @@ import {
   ZkToken,
   ZkTokenGovernor,
 } from 'shared/contracts'
-import { type Hash, isAddressEqual, isHash, parseEventLogs } from 'viem'
+import { isAddressEqual, isHash, parseEventLogs } from 'viem'
 import { zksync } from 'viem/chains'
 import { getPublicClient } from 'wagmi/actions'
 
@@ -80,7 +80,7 @@ async function getReceipt(hash: string) {
   if (!isHash(hash)) return
   try {
     const client = getPublicClient(wagmiConfigForServer, { chainId: zksync.id })
-    const receipt = await client.getTransactionReceipt({ hash: hash as Hash })
+    const receipt = await client.getTransactionReceipt({ hash })
     if (receipt.status === 'success') return receipt
   } catch (error) {
     console.error(`Couldn't read the receipt for ${hash}`, error)

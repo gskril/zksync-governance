@@ -18,9 +18,6 @@ export function DelegateName({ address, size = 'md' }: DelegateNameProps) {
   const { data: ensName } = useEnsName({
     address,
     chainId: 1,
-    query: {
-      enabled: !!address,
-    },
   })
 
   return (

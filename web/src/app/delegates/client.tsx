@@ -3,7 +3,7 @@
 import { GetDelegatesResponse } from 'indexer/types'
 import { SearchIcon } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 
@@ -49,9 +49,7 @@ export function DelegatesClient({
         <InputGroup className="w-72 max-w-full">
           <InputGroupInput
             placeholder="Search address or ENS name"
-            onChange={(e) => {
-              setSearchQuery(e.target.value ?? '')
-            }}
+            onChange={(e) => setSearchQuery(e.target.value)}
           />
           <InputGroupAddon>
             <SearchIcon />
@@ -80,40 +78,39 @@ export function DelegatesClient({
               </TableRow>
             )}
 
-            {delegates.length > 0 &&
-              delegates.map((delegate, index) => (
-                <TableRow key={delegate.address} className="group">
-                  <TableCell className="hidden md:table-cell text-muted-foreground">
-                    {rankOffset + index + 1}
-                  </TableCell>
-                  <TableCell className="md:max-w-0">
-                    <Link href={`/delegates/${delegate.address}`}>
-                      <DelegateName address={delegate.address} />
-                    </Link>
-                  </TableCell>
+            {delegates.map((delegate, index) => (
+              <TableRow key={delegate.address} className="group">
+                <TableCell className="hidden md:table-cell text-muted-foreground">
+                  {rankOffset + index + 1}
+                </TableCell>
+                <TableCell className="md:max-w-0">
+                  <Link href={`/delegates/${delegate.address}`}>
+                    <DelegateName address={delegate.address} />
+                  </Link>
+                </TableCell>
 
-                  <TableCell>
-                    {bigintToFormattedString(BigInt(delegate.votes ?? 0))}
-                  </TableCell>
+                <TableCell>
+                  {bigintToFormattedString(BigInt(delegate.votes ?? 0))}
+                </TableCell>
 
-                  <TableCell className="hidden text-right lg:table-cell">
-                    <div className="flex items-center justify-end gap-1">
-                      {delegate.voteCasts.map((vote) => (
-                        <div
-                          key={vote.proposalId}
-                          className={cn(
-                            'size-6 rounded-full',
-                            vote.support === -1 && 'bg-zinc-200',
-                            vote.support === 0 && 'bg-brand-red',
-                            vote.support === 1 && 'bg-brand-green',
-                            vote.support === 2 && 'bg-zinc-500'
-                          )}
-                        />
-                      ))}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                <TableCell className="hidden text-right lg:table-cell">
+                  <div className="flex items-center justify-end gap-1">
+                    {delegate.voteCasts.map((vote) => (
+                      <div
+                        key={vote.proposalId}
+                        className={cn(
+                          'size-6 rounded-full',
+                          vote.support === -1 && 'bg-zinc-200',
+                          vote.support === 0 && 'bg-brand-red',
+                          vote.support === 1 && 'bg-brand-green',
+                          vote.support === 2 && 'bg-zinc-500'
+                        )}
+                      />
+                    ))}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
       </div>
