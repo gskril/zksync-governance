@@ -121,14 +121,6 @@ export default async function Proposal(props: Props) {
                 <span className="hidden sm:block">Proposed by</span>
                 <span className="block sm:hidden">By</span>
                 <div className="mx-1.5 flex items-center gap-1">
-                  {/* {proposerEnsName && (
-                  <img
-                    loading="lazy"
-                    src={`https://ens-api.gregskril.com/avatar/${proposerEnsName}?width=48`}
-                    alt={proposerEnsName}
-                    className="size-6 rounded-full object-cover"
-                  />
-                )} */}
                   <a
                     href={`https://explorer.zksync.io/address/${proposal.proposer}`}
                     target="_blank"

@@ -10,7 +10,6 @@
 
     // Module resolution
     "moduleResolution": "bundler",
-    "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
     "verbatimModuleSyntax": true,
 
@@ -19,15 +18,9 @@
     "forceConsistentCasingInFileNames": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true,
-    "experimentalDecorators": true,
 
     // Output control
-    "skipLibCheck": true,
-
-    // Optional strict flags (disabled by default)
-    "noUnusedLocals": false,
-    "noUnusedParameters": false,
-    "noPropertyAccessFromIndexSignature": false
+    "skipLibCheck": true
   },
   "exclude": ["node_modules"]
 }
